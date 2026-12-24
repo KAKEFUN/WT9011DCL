@@ -1,0 +1,23 @@
+# Visual Studio & C++ build outputs
+.vs/
+*.user
+*.suo
+*.pdb
+*.ipdb
+*.iobj
+*.ilk
+*.obj
+*.tlog
+*.log
+*.lastbuildstate
+Win64/x64/
+Win64/WT9011DCL_Studio/x64/
+Win64/WT9011DCL_Studio/Debug/
+Win64/WT9011DCL_Studio/Release/
+
+# Android / Gradle build outputs
+SDK/wit-example-ble5/.gradle/
+SDK/wit-example-ble5/.idea/
+SDK/wit-example-ble5/build/
+SDK/wit-example-ble5/app/build/
+SDK/wit-example-ble5/local.properties
