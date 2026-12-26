@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0B101A"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="LIUXIN KAKEUN AI Tech.  |  SysExtractor v1.0"
+        android:textColor="#00D8FF"
+        android:textSize="18sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:text="提取 AutoCan / AutoCan_TC / McuUpgrade / AutoCarType 及 Framework 接口包"
+        android:textColor="#8EA3C0"
+        android:textSize="12sp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="导出目录 (Output Folder):"
+        android:textColor="#E2ECFA"
+        android:textSize="13sp"
+        android:textStyle="bold" />
+
+    <EditText
+        android:id="@+id/etOutputDir"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:background="#151E2E"
+        android:padding="10dp"
+        android:singleLine="true"
+        android:textColor="#FFFFFF"
+        android:textSize="13sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btnDirDownload"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_marginRight="4dp"
+            android:layout_weight="1"
+            android:background="#1A2639"
+            android:text="Download/SysExtract"
+            android:textColor="#00D8FF"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btnDirAppExt"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_marginLeft="4dp"
+            android:layout_weight="1"
+            android:background="#1A2639"
+            android:text="应用私有目录"
+            android:textColor="#FFB62D"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <CheckBox
+        android:id="@+id/cbIncludeAllFramework"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:checked="true"
+        android:text="同时扫描并提取 /system/framework/ 下的 jar / apk（含 canbusservice/mcuservice 接口）"
+        android:textColor="#1AE196"
+        android:textSize="12sp" />
+
+    <Button
+        android:id="@+id/btnExtract"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="8dp"
+        android:background="#0088CC"
+        android:text="开始提取并校验 (EXTRACT &amp; VERIFY SHA-256)"
+        android:textColor="#FFFFFF"
+        android:textSize="15sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/tvStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:background="#121927"
+        android:padding="8dp"
+        android:text="就绪：默认保存到 Download/SysExtract，完成后可用车机文件管理器拷入U盘。"
+        android:textColor="#FFB62D"
+        android:textSize="12sp"
+        android:typeface="monospace" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1"
+        android:background="#0F1522"
+        android:padding="8dp">
+
+        <TextView
+            android:id="@+id/tvLog"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="提取日志与 SHA-256 校验结果将显示在此处..."
+            android:textColor="#D6E4F5"
+            android:textSize="11sp"
+            android:typeface="monospace" />
+    </ScrollView>
+
+</LinearLayout>

@@ -1,0 +1,302 @@
+====================================================================
+LIUXIN KAKEUN AI Tech. - CanProbe System & CAN Interface Portrait
+Timestamp: 2010-01-01 08:09:11 +0800
+====================================================================
+
+[1. SYSTEM & HARDWARE PORTRAIT]
+  Android Release   : 5.1
+  SDK_INT (API)     : 22
+  Codename / Incr   : REL / 1572838965
+  Manufacturer      : alps
+  Brand / Model     : alps / mid1008l_emmc
+  Device / Board    : mid1008l_emmc / unknown
+  Hardware / Product: mt8127 / full_mid1008l_emmc
+  Display           : full_mid1008l_emmc-userdebug 5.1 LMY47I 1572838965 test-keys
+  Fingerprint       : alps/full_mid1008l_emmc/mid1008l_emmc:5.1/LMY47I/1572838965:userdebug/test-keys
+  Supported ABIs    : [armeabi-v7a, armeabi]
+  RAM Avail         : 412 MB
+  RAM Total         : 982 MB
+  SELinux (/sys/fs) : Permissive (0)
+  Kernel (/proc/ver): Linux version 3.10.72 (linhr@yewubu-ubuntu-server) (gcc version 4.8 (GCC) ) #1 SMP PREEMPT Mon Nov 4 11:48:24 CST 2019
+  CPU Info:
+    Processor	: ARMv7 Processor rev 3 (v7l)
+    processor	: 0
+    BogoMIPS	: 2590.72
+    Features	: swp half thumb fastmult vfp edsp thumbee neon vfpv3 tls vfpv4 idiva idivt 
+    CPU revision	: 3
+    Processor	: ARMv7 Processor rev 3 (v7l)
+    processor	: 1
+    BogoMIPS	: 2590.72
+    Features	: swp half thumb fastmult vfp edsp thumbee neon vfpv3 tls vfpv4 idiva idivt 
+    CPU revision	: 3
+    Hardware	: MT8127
+    Revision	: 0000
+
+[2. KEY SYSTEM PROPERTIES]
+  ro.board.platform = mt8127
+  ro.hardware = mt8127
+  ro.product.cpu.abi = armeabi-v7a
+  ro.build.characteristics = tablet
+  ro.build.version.release = 5.1
+  ro.build.version.sdk = 22
+  persist.sys.timezone = Asia/Shanghai
+  ro.serialno = 0123456789ABCDEF
+
+[3. KERNEL MODULES & DRIVER CHAIN]
+  -- /proc/modules --
+    GSL3692_001 2658989 0 - Live 0x00000000
+  -- /proc/tty/drivers --
+    /dev/tty             /dev/tty        5       0 system:/dev/tty
+    /dev/console         /dev/console    5       1 system:console
+    /dev/ptmx            /dev/ptmx       5       2 system
+    g_serial             /dev/ttyGS    244 0-7 serial
+    usbserial            /dev/ttyUSB   188 1-254 serial
+    acm                  /dev/ttyACM   166 0-31 serial
+    mtk-uart             /dev/ttyMT    204 209-212 serial
+    pty_slave            /dev/pts      136 0-1048575 pty:slave
+    pty_master           /dev/ptm      128 0-1048575 pty:master
+    pty_slave            /dev/ttyp       3 0-15 pty:slave
+    pty_master           /dev/pty        2 0-15 pty:master
+  -- /sys/bus/*/drivers (platform, spi, i2c, usb, serial) --
+    platform: Accdet_Driver, AudDrv_driver_device, AudioMTKBTCVSD, CLK, M4U_device, MTK_GCPU, MTK_SMI, alarmtimer, android_pmem, arm-pmu, battery, battery_meter, camera-isp, camera-pipemgr, camera-sysram, cirq, ddr_type, dev_info, devapc, dummy_cam_cal, dummy_char, dummy_eeprom, eemcs-helper, eint, emi_mpu_ctrl, ext_bt_power, fm, gen_nand, hdmitx, hwmsensor, image_sensor, ion-drv, kd_camera_flashlight, l2c, leds-mt65xx, lens_actuator, m_acc_pl, m_batch_pl, m_gyro_pl, m_mag_pl, mali-utgard, masp, mem_bw_ctrl, misc-sd, mssv, mt-auxadc, mt-battery, mt-cpufreq, mt-freqhopping, mt-gpio, mt-i2c, mt-i2cd, mt-pmic, mt-ptp, mt-pwm, mt-rtc, mt-wifi, mt3326-gps, mt_cpu_hotplug, mt_usb ... (+26 more)
+    spi: 
+    i2c: FM50AF, dummy, dummy_cam_cal, dummy_eeprom, gsl_tpd, gt9xx, ir-kbd-i2c, kd_camera_hw, tvout
+    usb: cdc_acm, cp210x, ftdi_sio, hub, option, snd-usb-audio, trancevibrator, ums-alauda, ums-cypress, ums-datafab, ums-freecom, ums-isd200, ums-jumpshot, ums-karma, ums-onetouch, ums-sddr09, ums-sddr55, ums-usbat, usb, usb-storage, usbfs, usbhid, usblp, usbserial, uvcvideo
+    serial: <unreadable>
+  -- /sys/class/tty --
+    tty, ptmx, console, ptyp0, ptyp1, ptyp2, ptyp3, ptyp4, ptyp5, ptyp6, ptyp7, ptyp8, ptyp9, ptypa, ptypb, ptypc, ptypd, ptype, ptypf, ttyp0, ttyp1, ttyp2, ttyp3, ttyp4, ttyp5, ttyp6, ttyp7, ttyp8, ttyp9, ttypa, ttypb, ttypc, ttypd, ttype, ttypf, ttyGS0, ttyGS1, ttyGS2, ttyGS3, ttyGS4, ttyGS5, ttyGS6, ttyGS7, ttyMT0, ttyMT1, ttyMT2, ttyMT3
+
+[4. NETWORK & SOCKETCAN INTERFACES (/sys/class/net)]
+  ifb0  type=1  state=down  mtu=1500
+  ifb1  type=1  state=down  mtu=1500
+  ip6tnl0  type=769  state=down  mtu=1452
+  lo  type=772  state=unknown  mtu=65536
+  sit0  type=776  state=down  mtu=1480
+  tunl0  type=768  state=down  mtu=0
+
+[5. /dev NODES (CAN / MCU / TTY / SPI / I2C / USB)]
+  /dev/mtp_usb  [R=false, W=false]
+  /dev/tty  [R=true, W=true]
+  /dev/ttyGS0  [R=false, W=false]
+  /dev/ttyGS1  [R=false, W=false]
+  /dev/ttyGS2  [R=false, W=false]
+  /dev/ttyGS3  [R=false, W=false]
+  /dev/ttyGS4  [R=false, W=false]
+  /dev/ttyGS5  [R=false, W=false]
+  /dev/ttyGS6  [R=false, W=false]
+  /dev/ttyGS7  [R=false, W=false]
+  /dev/ttyMT0  [R=true, W=true]
+  /dev/ttyMT1  [R=true, W=true]
+  /dev/ttyMT2  [R=false, W=false]
+  /dev/ttyMT3  [R=true, W=true]
+  /dev/ttyp0  [R=false, W=false]
+  /dev/ttyp1  [R=false, W=false]
+  /dev/ttyp2  [R=false, W=false]
+  /dev/ttyp3  [R=false, W=false]
+  /dev/ttyp4  [R=false, W=false]
+  /dev/ttyp5  [R=false, W=false]
+  /dev/ttyp6  [R=false, W=false]
+  /dev/ttyp7  [R=false, W=false]
+  /dev/ttyp8  [R=false, W=false]
+  /dev/ttyp9  [R=false, W=false]
+  /dev/ttypa  [R=false, W=false]
+  /dev/ttypb  [R=false, W=false]
+  /dev/ttypc  [R=false, W=false]
+  /dev/ttypd  [R=false, W=false]
+  /dev/ttype  [R=false, W=false]
+  /dev/ttypf  [R=false, W=false]
+  /dev/usb_accessory  [R=false, W=false]
+
+[6. STORAGE & USB MOUNT POINTS]
+  ExternalStorageDir: /storage/sdcard0 (state=mounted)
+      tmpfs /mnt/asec tmpfs rw,seclabel,relatime,mode=755,gid=1000 0 0
+      tmpfs /mnt/asec tmpfs rw,seclabel,relatime,mode=755,gid=1000 0 0
+      tmpfs /mnt/obb tmpfs rw,seclabel,relatime,mode=755,gid=1000 0 0
+      tmpfs /mnt/obb tmpfs rw,seclabel,relatime,mode=755,gid=1000 0 0
+      tmpfs /mnt/media_rw tmpfs rw,seclabel,relatime,mode=755,uid=1000,gid=1000 0 0
+      tmpfs /storage/usbotg tmpfs rw,seclabel,relatime,mode=755,uid=1000,gid=1000 0 0
+      tmpfs /mnt/secure tmpfs rw,seclabel,relatime,mode=700 0 0
+      /dev/block/loop0 /mnt/cd-rom iso9660 ro,relatime 0 0
+      /dev/block/vold/179:10 /mnt/media_rw/sdcard0 vfat rw,dirsync,nosuid,nodev,noexec,relatime,uid=1023,gid=1023,fmask=0007,dmask=0007,allow_utime=0020,codepage=437,iocharset=iso8859-1,shortname=mixed,utf8,errors=remount-ro 0 0
+      /dev/block/vold/179:10 /mnt/secure/asec vfat rw,dirsync,nosuid,nodev,noexec,relatime,uid=1023,gid=1023,fmask=0007,dmask=0007,allow_utime=0020,codepage=437,iocharset=iso8859-1,shortname=mixed,utf8,errors=remount-ro 0 0
+      /dev/fuse /storage/sdcard0 fuse rw,nosuid,nodev,noexec,relatime,user_id=1023,group_id=1023,default_permissions,allow_other 0 0
+      /dev/block/sda1 /mnt/media_rw/usbotg-sde vfat rw,dirsync,nosuid,nodev,noexec,relatime,uid=1023,gid=1023,fmask=0007,dmask=0007,allow_utime=0020,codepage=437,iocharset=iso8859-1,shortname=mixed,utf8,errors=remount-ro 0 0
+      /dev/fuse /storage/usbotg/usbotg-sde fuse rw,nosuid,nodev,noexec,relatime,user_id=1023,group_id=1023,default_permissions,allow_other 0 0
+
+[7. USB HOST & BLUETOOTH HARDWARE]
+  FEATURE_USB_HOST      : true
+  FEATURE_BLUETOOTH     : true
+  FEATURE_BLUETOOTH_LE  : true
+  BT Adapter            : enabled=true state=12 name=CARb675
+  USB Devices Connected : 1
+    /dev/bus/usb/001/004  VID=0xFFFF PID=0x5678 Class=0/0/0 Ifaces=1 Product=null
+      Iface[0]: Class=8 Sub=6 Proto=80
+
+[8. BINDER SYSTEM SERVICES (ServiceManager)]
+  Total Services: 120
+  * auto.hcamera
+  * autoeventservice
+  * autotestservice
+  * bluetooth
+  * bluetooth_manager
+  * canbusservice
+  * mcucbmservice
+  * mcuservice
+  * serial
+  * statusbar
+  * usb
+  * wifiscanner
+
+[9. BUILT-IN CAN/MCU/CAR APPS & CONFIG FILES]
+  Pkg: com.hcn.AutoMediaPlayer  ver=1.0 (1)  sys=true
+    apk=/system/app/AutoMediaPlayer/AutoMediaPlayer.apk
+  Pkg: com.hcn.autobarcode  ver=1.0 (1)  sys=true
+    apk=/system/app/AutoBarcode/AutoBarcode.apk
+  Pkg: com.edog.car  ver=2.4.1 (20401)  sys=true
+    apk=/system/app/KLAuto/KLAuto.apk
+    [Service exported] com.kaolafm.auto.voice.ClientSDKService
+    [Receiver exported] com.kaolafm.auto.receiver.MyRemoteControlEventReceiver
+    [Receiver exported] com.kaolafm.auto.voice.ServerReceiver
+  Pkg: com.hcn.autogallery  ver=1.0 (1)  sys=true
+    apk=/system/app/AutoGallery/AutoGallery.apk
+  Pkg: com.hcn.carseting  ver=1.0 (1)  sys=true
+    apk=/system/app/carseting/carseting.apk
+    [Receiver exported] com.hcn.frontvideo.VoiceReceiver
+  Pkg: com.hcn.autobt.service  ver=1.0 (1)  sys=true
+    apk=/system/app/AutoBtService/AutoBtService.apk
+    [Service exported] com.hcn.autobt.service.adapter.AdapterService
+    [Service exported] com.hcn.autobt.service.avrcpcontroller.AvrcpcontrollerService
+    [Service exported] com.hcn.autobt.service.a2dpsink.A2dpsinkService
+    [Service exported] com.hcn.autobt.service.pbapclient.PbapclientService
+    [Receiver exported] com.hcn.autobt.provider.contact.BtContactManagerReceiver
+    [Receiver exported] com.hcn.autobt.service.adapter.BootReceiver
+    [Provider exported] com.hcn.autobt.provider.contact
+  Pkg: com.hcn.autotaskmanager  ver=1.0 (1)  sys=true
+    apk=/system/app/AutoTaskManager/AutoTaskManager.apk
+    [Service exported] com.hcn.autotaskmanager.service.TaskManagerService
+    [Receiver exported] com.hcn.autotaskmanager.receiver.BootCompletedReceiver
+  Pkg: com.hcn.autofilemanager  ver=0.0.9.20150907.8127 (1)  sys=true
+    apk=/system/priv-app/HCNFileManager/HCNFileManager.apk
+    [Service exported] com.hcn.autofilemanager.FileOperationService
+  Pkg: com.hcn.autouserguide  ver=1.0 (1)  sys=true
+    apk=/system/app/AutoUserGuide/AutoUserGuide.apk
+  Pkg: com.hcn.autocan  ver=1.0 (1)  sys=true
+    apk=/system/app/AutoCan/AutoCan.apk
+    [Service exported] com.hcn.autocan.CarRadioService
+    [Service exported] com.hcn.autocan.CanService
+    [Service exported] com.hcn.autocan.BTService
+  Pkg: com.hcn.autotest  ver=1.0 (1)  sys=true
+    apk=/system/app/AutoTest/AutoTest.apk
+    [Service exported] com.hcn.autotest.AutoTestService
+    [Receiver exported] com.hcn.autotest.AutoTestReceiver
+  Pkg: com.hcn.autobt.client.music  ver=5.1-1572838965 (22)  sys=true
+    apk=/system/app/AutoBtMusic/AutoBtMusic.apk
+  Pkg: com.hcn.autobt.client.bt  ver=1.0 (1)  sys=true
+    apk=/system/app/AutoBtClient/AutoBtClient.apk
+  Pkg: com.android.providers.settings  ver=5.1-1572838965 (22)  sys=true
+    apk=/system/priv-app/SettingsProvider/SettingsProvider.apk
+    [Provider exported] settings
+  Pkg: com.autonavi.amapauto  ver=2.7.4.2103 (555)  sys=true
+    apk=/system/app/AutoNavi/AutoNavi.apk
+    [Service exported] com.amap.api.service.AMapService
+    [Service exported] com.autonavi.auto.autostart.AutoBackgroundService
+    [Service exported] com.autonavi.socol.context.SocolHostService
+    [Service exported] com.autonavi.amapauto.adapter.internal.AmapAutoService
+    [Service exported] com.autonavi.amapauto.adapter.internal.widget.AutoSimilarWidgetService
+    [Service exported] com.iflytek.navigationservice.NavigationService
+    [Service exported] com.autonavi.amapauto.adapter.internal.CarTeamService
+    [Service exported] com.autonavi.autowidget.assistedoptimization.ActivityChangeListenerService
+    [Receiver exported] com.amap.api.service.BootEventReceiver
+    [Receiver exported] com.autonavi.map.appdownload.InstallListener
+    [Receiver exported] com.autonavi.amapauto.controller.AutoStartupReceiver
+    [Receiver exported] com.autonavi.amapauto.adapter.internal.AmapAutoBroadcastReceiver
+    [Receiver exported] com.autonavi.amapauto.adapter.internal.SystemBroadcastReceiver
+    [Receiver exported] com.autonavi.autowidget.AutoWidgetProvider
+    [Receiver exported] com.autonavi.autowidget.AutoWidgetProviderTwoXThree
+    [Receiver exported] com.autonavi.autowidget.framework.AutoWidgetReceiver
+    [Provider exported] com.autonavi.amapauto.provider.search
+    [Provider exported] com.autonavi.amapauto.provider.user
+    [Provider exported] com.autonavi.amapautolite.provider.socol
+  Pkg: com.hcn.autoweather  ver=1.0 (1)  sys=true
+    apk=/system/app/AutoWeather/AutoWeather.apk
+    [Receiver exported] com.hcn.autoweather.service.WeatherReceiver
+  Pkg: com.hcn.autoradio  ver=1.0 (1)  sys=true
+    apk=/system/app/AutoRadio/AutoRadio.apk
+    [Service exported] com.hcn.autoradio.service.FMPlugService perm=hcn.permission.FM_PLUG_SERVICE
+    [Receiver exported] com.hcn.autoradio.BootReceiver
+  Pkg: com.auto.hcamera  ver=1.0 (1)  sys=true
+    apk=/system/app/HCamera/HCamera.apk
+    [Service exported] com.auto.hcamera.core.AVInputService
+  Pkg: com.hcn.mcuupgrade  ver=1.0 (1)  sys=true
+    apk=/system/app/McuUpgrade/McuUpgrade.apk
+    [Receiver exported] com.hcn.mcuupgrade.BootCompletedReceiver
+    [Receiver exported] com.hcn.mcuupgrade.UpdateMcuReceiver
+  Pkg: com.example.autotestmode  ver=1.0 (1)  sys=true
+    apk=/system/app/AutoTestMode/AutoTestMode.apk
+    [Receiver exported] com.example.autotestmode.GlobalBroadCastReceiver
+  Pkg: com.hcn.automediaplayerservice  ver=1.0 (1)  sys=true
+    apk=/system/app/AutoMediaPlayerService/AutoMediaPlayerService.apk
+    [Service exported] com.hcn.AutoMediaPlayer.service.MediaPlayerService
+    [Receiver exported] com.hcn.AutoMediaPlayer.service.MediaPlayerReceiver
+    [Provider exported] com.hcn.automediaplayerservice.provider.MediaFavoriteContent
+  Pkg: com.hcn.autosystemupdate  ver=1.0 (1)  sys=true
+    apk=/system/app/AutoSystemUpdate/AutoSystemUpdate.apk
+    [Receiver exported] com.hcn.autosystemupdate.UpdateReceiver
+  Pkg: com.hcn.usbbackcar  ver=1.0 (1)  sys=true
+    apk=/system/priv-app/AutoUsbBackCar/AutoUsbBackCar.apk
+    [Receiver exported] com.hcn.usbbackcar.BootReceiver
+  Pkg: cn.kuwo.kwmusiccar  ver=4.0.1.6 (4016)  sys=true
+    apk=/system/app/KWMusic/KWMusic.apk
+    [Service exported] cn.kuwo.service.MainService
+    [Service exported] cn.kuwo.autosdk.AutoSdkService
+    [Receiver exported] cn.kuwo.base.util.NetworkStateUtil
+    [Receiver exported] cn.kuwo.kwmusiccar.MediaButtonReceiver
+    [Receiver exported] cn.kuwo.mod.notification.NotificationReceiver
+    [Receiver exported] cn.kuwo.kwmusiccar.PlayMusicReceiver
+  Pkg: com.hcn.autoeq  ver=1.0 (1)  sys=true
+    apk=/system/app/AutoEQ/AutoEQ.apk
+    [Receiver exported] com.hcn.autoeq.receiver.BootCompletedReceiver
+  Pkg: com.hcn.autoassist  ver=1.0 (1)  sys=true
+    apk=/system/app/AutoAssist/AutoAssist.apk
+    [Service exported] com.hcn.autoassist.AssistService
+  Pkg: com.hcn.autocan.tc  ver=1.0 (1)  sys=true
+    apk=/system/app/AutoCan_TC/AutoCan_TC.apk
+    [Service exported] com.hcn.autocan.tc.CarRadioService
+    [Service exported] com.hcn.autocan.tc.CanService
+  Pkg: com.android.settings  ver=5.1-1572838965 (22)  sys=true
+    apk=/system/priv-app/Settings/Settings.apk
+    [Service exported] com.android.settings.TetherService perm=android.permission.CONNECTIVITY_INTERNAL
+    [Receiver exported] com.android.settings.ManagedProfileSetup
+    [Receiver exported] com.android.settings.HotspotOffReceiver
+    [Receiver exported] com.android.settings.inputmethod.InputMethodDialogReceiver
+    [Receiver exported] com.android.settings.bluetooth.BluetoothDiscoveryReceiver
+    [Receiver exported] com.android.settings.bluetooth.DockEventReceiver
+    [Receiver exported] com.android.settings.bluetooth.BluetoothPairingRequest
+    [Receiver exported] com.android.settings.bluetooth.BluetoothPermissionRequest
+    [Receiver exported] com.android.settings.DeviceInfo$StatsReportReceiver
+    [Receiver exported] com.android.settings.TestingSettingsBroadcastReceiver
+    [Receiver exported] com.android.settings.bluetooth.BluetoothDiscoverableTimeoutReceiver
+    [Receiver exported] com.android.settings.users.ProfileUpdateReceiver
+    [Receiver exported] com.android.settings.sim.SimBootReceiver
+    [Receiver exported] com.mediatek.lbs.LbsReceiver
+    [Receiver exported] com.mediatek.upgradeforschepower.UpgradeReceiver
+    [Receiver exported] com.mediatek.settings.RestoreRotationReceiver
+    [Receiver exported] com.mediatek.apn.OmacpApnReceiver
+    [Receiver exported] com.mediatek.audioprofile.LosslessReceiver
+    [Provider exported] com.android.settings
+    [Provider exported] com.android.settings.provider.beam.share
+  Pkg: com.hcn.autofloatwindow  ver=1.0 (1)  sys=true
+    apk=/system/app/AutoFloatWindow/AutoFloatWindow.apk
+    [Receiver exported] com.hcn.autofloatwindow.BootCompletedReceiver
+    [Receiver exported] com.hcn.autofloatwindow.SettingReceiver
+  Pkg: com.hcn.autosource  ver=1.0 (1)  sys=true
+    apk=/system/app/AutoSource/AutoSource.apk
+    [Service exported] com.hcn.autosource.AutoSourceService
+  Pkg: com.liuxin.canprobe  ver=1.0 (1)  sys=false
+    apk=/data/app/com.liuxin.canprobe-1/base.apk
+  Pkg: auto.hcn.autocartype  ver=1.0 (1)  sys=true
+    apk=/system/app/AutoCarType/AutoCarType.apk
+    [Receiver exported] auto.hcn.receiver.InitOpandoraReceiver
+  -- Config files in /system/etc & /vendor/etc --
+
+========================== END OF REPORT ===========================

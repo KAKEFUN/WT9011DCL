@@ -16,8 +16,12 @@ Win64/WT9011DCL_Studio/Debug/
 Win64/WT9011DCL_Studio/Release/
 
 # Android / Gradle build outputs
-SDK/wit-example-ble5/.gradle/
-SDK/wit-example-ble5/.idea/
-SDK/wit-example-ble5/build/
-SDK/wit-example-ble5/app/build/
-SDK/wit-example-ble5/local.properties
+**/.gradle/
+**/.idea/
+**/build/
+**/local.properties
+*.apk
+!CanProbe/CanProbe.apk
+!SysExtractor/SysExtractor.apk
+!Android/WT9011DCL_Studio/WT9011DCL_Studio-android.apk
+
