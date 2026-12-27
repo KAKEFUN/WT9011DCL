@@ -16,6 +16,7 @@
     <application
         android:allowBackup="false"
         android:hardwareAccelerated="true"
+        android:icon="@mipmap/ic_launcher"
         android:label="LIUXIN WT9011DCL Studio"
         android:theme="@android:style/Theme.Holo.NoActionBar.Fullscreen">
         <activity

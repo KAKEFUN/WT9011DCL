@@ -60,8 +60,11 @@ public final class WitBle5Transport {
     private volatile int activeRssi = -127;
     private volatile float packetRateHz = 0.0f;
     private volatile long rxByteCount = 0;
+    private volatile long parsedPacketCount = 0;
+    private volatile boolean cccdReady = false;
     private volatile String diagText = "BLE: idle";
     private volatile String lastCanHex = "--";
+    private volatile String lastBleHex = "--";
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final List<BluetoothDevice> discoveredDevices = new ArrayList<BluetoothDevice>();
@@ -162,6 +165,9 @@ public final class WitBle5Transport {
         store.clearHistory();
         packetRateHz = 0.0f;
         rxByteCount = 0;
+        parsedPacketCount = 0;
+        cccdReady = false;
+        lastBleHex = "--";
         synchronized (discoveredDevices) { discoveredDevices.clear(); }
         stopBleScan();
         startBleScan();
@@ -302,6 +308,7 @@ public final class WitBle5Transport {
                     diagText = "BLE: discoverServices failed st=" + status;
                     return;
                 }
+                cccdReady = false;
                 StringBuilder svcList = new StringBuilder();
                 for (BluetoothGattService s : g.getServices()) {
                     if (svcList.length() > 0) svcList.append(",");
@@ -324,21 +331,32 @@ public final class WitBle5Transport {
                     notifyChar = svc.getCharacteristic(rdUuid);
                 }
 
-                // Fallback for non-standard BLE modules: pick first NOTIFY/INDICATE characteristic
+                // Fallback for non-standard BLE modules: pick first NOTIFY/INDICATE and WRITE characteristic
                 if (notifyChar == null) {
                     for (BluetoothGattService s : g.getServices()) {
                         for (BluetoothGattCharacteristic c : s.getCharacteristics()) {
                             int props = c.getProperties();
-                            if ((props & (BluetoothGattCharacteristic.PROPERTY_NOTIFY
+                            String cu = c.getUuid().toString().toLowerCase(Locale.US);
+                            if (cu.startsWith("00002a")) continue;
+                            if (notifyChar == null && (props & (BluetoothGattCharacteristic.PROPERTY_NOTIFY
                                     | BluetoothGattCharacteristic.PROPERTY_INDICATE)) != 0) {
-                                String cu = c.getUuid().toString().toLowerCase(Locale.US);
-                                if (!cu.startsWith("00002a")) { // skip standard Generic Access/Attribute
-                                    notifyChar = c;
-                                    break;
-                                }
+                                notifyChar = c;
+                            }
+                            if (writeChar == null && (props & (BluetoothGattCharacteristic.PROPERTY_WRITE
+                                    | BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE)) != 0) {
+                                writeChar = c;
                             }
                         }
                         if (notifyChar != null) break;
+                    }
+                }
+
+                if (writeChar != null) {
+                    int wProps = writeChar.getProperties();
+                    if ((wProps & BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0) {
+                        writeChar.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE);
+                    } else {
+                        writeChar.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
                     }
                 }
 
@@ -350,6 +368,9 @@ public final class WitBle5Transport {
 
                 boolean notifOk = g.setCharacteristicNotification(notifyChar, true);
                 BluetoothGattDescriptor desc = notifyChar.getDescriptor(UUID_CCCD);
+                if (desc == null && notifyChar.getDescriptors() != null && !notifyChar.getDescriptors().isEmpty()) {
+                    desc = notifyChar.getDescriptors().get(0);
+                }
                 boolean descOk = false;
                 if (desc != null) {
                     int props = notifyChar.getProperties();
@@ -357,10 +378,13 @@ public final class WitBle5Transport {
                             ? BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
                             : BluetoothGattDescriptor.ENABLE_INDICATION_VALUE);
                     descOk = g.writeDescriptor(desc);
+                    if (!descOk) cccdReady = true;
+                } else {
+                    cccdReady = true;
                 }
                 connectTimeMs = System.currentTimeMillis();
                 state = State.CONNECTED;
-                statusText = "Connected — Streaming BLE 5.0";
+                statusText = "Connected — Waiting WT9011DCL data";
                 String nu = notifyChar.getUuid().toString();
                 String nShort = nu.length() >= 8 ? nu.substring(4, 8) : nu;
                 diagText = "BLE: svcs=[" + svcList + "] notify=" + nShort + " set=" + notifOk + " cccd=" + descOk;
@@ -368,7 +392,8 @@ public final class WitBle5Transport {
 
             @Override
             public void onDescriptorWrite(BluetoothGatt g, BluetoothGattDescriptor d, int status) {
-                diagText = "BLE: CCCD write st=" + status + " RX=" + rxByteCount + "B";
+                cccdReady = true;
+                diagText = "BLE: CCCD st=" + status + " RX=" + rxByteCount + "B PKT=" + parsedPacketCount;
             }
 
             @Override
@@ -376,8 +401,15 @@ public final class WitBle5Transport {
                 byte[] val = c.getValue();
                 if (val != null && val.length > 0) {
                     rxByteCount += val.length;
-                    diagText = "BLE: streaming RX=" + rxByteCount + "B (" + String.format(Locale.US, "%.0fHz", packetRateHz) + ")";
+                    StringBuilder hx = new StringBuilder();
+                    int n = Math.min(val.length, 6);
+                    for (int i = 0; i < n; i++) {
+                        hx.append(String.format(Locale.US, "%02X ", val[i] & 0xFF));
+                    }
+                    lastBleHex = hx.toString().trim();
                     processIncomingBytes(val);
+                    statusText = "Connected — Streaming BLE (" + String.format(Locale.US, "%.0fHz", packetRateHz) + ")";
+                    diagText = "BLE: RX=" + rxByteCount + "B PKT=" + parsedPacketCount + " [" + lastBleHex + "]";
                 }
             }
         };
@@ -413,15 +445,37 @@ public final class WitBle5Transport {
         synchronized (rxBuf) {
             rxBuf.write(bytes, 0, bytes.length);
             byte[] buf = rxBuf.toByteArray();
+            if (buf.length > 4096) {
+                byte[] tail = new byte[64];
+                System.arraycopy(buf, buf.length - 64, tail, 0, 64);
+                buf = tail;
+            }
             int off = 0;
-            while (buf.length - off >= 20) {
-                if (buf[off] != 0x55 || (buf[off + 1] != 0x61 && buf[off + 1] != 0x71)) {
+            while (buf.length - off >= 11) {
+                if ((buf[off] & 0xFF) != 0x55) {
                     off++;
                     continue;
                 }
-                if (buf[off + 1] == 0x61) parsePacket61(buf, off);
-                else parsePacket71(buf, off);
-                off += 20;
+                int type = buf[off + 1] & 0xFF;
+                if ((type == 0x61 || type == 0x71) && (buf.length - off >= 20)) {
+                    if (type == 0x61) parsePacket61(buf, off);
+                    else parsePacket71(buf, off);
+                    off += 20;
+                } else if (type >= 0x50 && type <= 0x5A) {
+                    int sum = 0;
+                    for (int i = 0; i < 10; i++) sum += (buf[off + i] & 0xFF);
+                    if ((sum & 0xFF) == (buf[off + 10] & 0xFF)) {
+                        parsePacket11(buf, off, type);
+                        off += 11;
+                    } else {
+                        off++;
+                    }
+                } else if (type == 0x61 || type == 0x71) {
+                    // Wait for remaining bytes of 20-byte frame
+                    break;
+                } else {
+                    off++;
+                }
             }
             rxBuf.reset();
             if (off < buf.length) {
@@ -430,22 +484,61 @@ public final class WitBle5Transport {
         }
     }
 
-    private static short readInt16LE(byte[] b, int o) {
-        return (short) ((b[o] & 0xFF) | ((b[o + 1] & 0xFF) << 8));
-    }
-
-    private void parsePacket61(byte[] p, int o) {
+    private void commitWorkingSample() {
         long nowMs = System.currentTimeMillis();
         rateWinCount++;
+        parsedPacketCount++;
         if (nowMs - rateWinStartMs >= 500) {
             packetRateHz = rateWinCount * 1000.0f / (nowMs - rateWinStartMs);
             rateWinCount = 0;
             rateWinStartMs = nowMs;
         }
-
         ImuSample snap;
         synchronized (sampleLock) {
             working.timestampSec = (System.nanoTime() - startTimeNs) / 1e9;
+            snap = working.copy();
+        }
+        store.pushSample(snap);
+    }
+
+    private void parsePacket11(byte[] p, int o, int type) {
+        synchronized (sampleLock) {
+            if (type == 0x51) {
+                working.accX = readInt16LE(p, o + 2) / 32768.0f * 16.0f;
+                working.accY = readInt16LE(p, o + 4) / 32768.0f * 16.0f;
+                working.accZ = readInt16LE(p, o + 6) / 32768.0f * 16.0f;
+                working.temperatureC = readInt16LE(p, o + 8) / 100.0f;
+            } else if (type == 0x52) {
+                working.gyroX = readInt16LE(p, o + 2) / 32768.0f * 2000.0f;
+                working.gyroY = readInt16LE(p, o + 4) / 32768.0f * 2000.0f;
+                working.gyroZ = readInt16LE(p, o + 6) / 32768.0f * 2000.0f;
+            } else if (type == 0x53) {
+                working.roll  = readInt16LE(p, o + 2) / 32768.0f * 180.0f;
+                working.pitch = readInt16LE(p, o + 4) / 32768.0f * 180.0f;
+                working.yaw   = readInt16LE(p, o + 6) / 32768.0f * 180.0f;
+            } else if (type == 0x54) {
+                working.magX = readInt16LE(p, o + 2);
+                working.magY = readInt16LE(p, o + 4);
+                working.magZ = readInt16LE(p, o + 6);
+            } else if (type == 0x59) {
+                working.q0 = readInt16LE(p, o + 2) / 32768.0f;
+                working.q1 = readInt16LE(p, o + 4) / 32768.0f;
+                working.q2 = readInt16LE(p, o + 6) / 32768.0f;
+                working.q3 = readInt16LE(p, o + 8) / 32768.0f;
+                working.hasQuaternion = true;
+            }
+        }
+        if (type == 0x53 || type == 0x51) {
+            commitWorkingSample();
+        }
+    }
+
+    private static short readInt16LE(byte[] b, int o) {
+        return (short) ((b[o] & 0xFF) | ((b[o + 1] & 0xFF) << 8));
+    }
+
+    private void parsePacket61(byte[] p, int o) {
+        synchronized (sampleLock) {
             working.accX  = readInt16LE(p, o + 2)  / 32768.0f * 16.0f;
             working.accY  = readInt16LE(p, o + 4)  / 32768.0f * 16.0f;
             working.accZ  = readInt16LE(p, o + 6)  / 32768.0f * 16.0f;
@@ -455,9 +548,8 @@ public final class WitBle5Transport {
             working.roll  = readInt16LE(p, o + 14) / 32768.0f * 180.0f;
             working.pitch = readInt16LE(p, o + 16) / 32768.0f * 180.0f;
             working.yaw   = readInt16LE(p, o + 18) / 32768.0f * 180.0f;
-            snap = working.copy();
         }
-        store.pushSample(snap);
+        commitWorkingSample();
     }
 
     private void parsePacket71(byte[] p, int o) {
@@ -511,7 +603,12 @@ public final class WitBle5Transport {
                 try { Thread.sleep(16); } catch (InterruptedException ignored) {}
                 continue;
             }
-            if (state == State.CONNECTED && System.currentTimeMillis() - connectTimeMs >= 1200) {
+            if (state == State.CONNECTED && cccdReady && System.currentTimeMillis() - connectTimeMs >= 1200) {
+                if (rxByteCount == 0 && tick == 0) {
+                    // Nudge WT9011DCL to output 50Hz if paused
+                    writeCmd(new byte[]{(byte)0xFF, (byte)0xAA, 0x03, 0x08, 0x00});
+                    sleepQuiet(80);
+                }
                 if ("--".equals(working.firmwareVersion)) {
                     writeCmd(new byte[]{(byte)0xFF, (byte)0xAA, 0x27, 0x2E, 0x00});
                     sleepQuiet(80);
