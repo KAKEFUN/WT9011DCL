@@ -51,15 +51,12 @@ public class MainActivity extends Activity {
 
         glView = new GLSurfaceView(this);
         glView.setEGLContextClientVersion(2);
-        glView.setEGLConfigChooser(8, 8, 8, 8, 16, 0);
-        glView.getHolder().setFormat(PixelFormat.TRANSLUCENT);
-        glView.setZOrderMediaOverlay(true);
         glView.setRenderer(renderer);
         glView.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
 
         FrameLayout root = new FrameLayout(this);
-        root.addView(overlay);
         root.addView(glView);
+        root.addView(overlay);
         setContentView(root);
 
         transport.start();

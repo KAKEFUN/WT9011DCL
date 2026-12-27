@@ -73,7 +73,6 @@ public final class TelemetryOverlayView extends View {
     protected void onDraw(Canvas c) {
         super.onDraw(c);
         buttons.clear();
-        c.drawColor(COL_BG);
 
         final float W = getWidth();
         final float H = getHeight();
@@ -257,7 +256,7 @@ public final class TelemetryOverlayView extends View {
     }
 
     private void drawArtificialHorizon(Canvas c, RectF r, ImuSample s, float sc) {
-        drawCard(c, r, "ATTITUDE DIRECTOR INDICATOR (AUTO-SCALE)", COL_EMERALD, sc);
+        draw3DFrame(c, r, "ATTITUDE DIRECTOR INDICATOR (AUTO-SCALE)", COL_EMERALD, "", sc);
         float cx = r.centerX(), cy = (r.top + 26 + r.bottom) * 0.5f;
         float outerR = Math.min(r.width(), r.height() - 32) * 0.44f;
         if (outerR < 20) return;
@@ -338,7 +337,7 @@ public final class TelemetryOverlayView extends View {
     }
 
     private void drawCompassRose(Canvas c, RectF r, ImuSample s, float sc) {
-        drawCard(c, r, "HEADING COMPASS (YAW)", COL_CYAN, sc);
+        draw3DFrame(c, r, "HEADING COMPASS (YAW)", COL_CYAN, "", sc);
         float cx = r.centerX(), cy = (r.top + 32 + r.bottom) * 0.5f;
         float rad = Math.min(r.width(), r.height() - 44) * 0.43f;
         if (rad < 20) return;

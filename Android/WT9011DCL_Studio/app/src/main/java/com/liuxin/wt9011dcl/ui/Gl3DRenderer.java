@@ -139,7 +139,7 @@ public final class Gl3DRenderer implements GLSurfaceView.Renderer {
 
     @Override
     public void onSurfaceCreated(GL10 gl, EGLConfig config) {
-        GLES20.glClearColor(0f, 0f, 0f, 0f);
+        GLES20.glClearColor(10f / 255f, 14f / 255f, 23f / 255f, 1f);
         GLES20.glEnable(GLES20.GL_DEPTH_TEST);
         progSolid = linkProgram(VS_SOLID, PS_SOLID);
         progLine  = linkProgram(VS_LINE,  PS_LINE);
