@@ -114,7 +114,11 @@ public final class Gl3DRenderer implements GLSurfaceView.Renderer {
     public volatile int haloDir = 1;
     public volatile int haloColorIdx = 0;
     public volatile float haloAlpha = 0.72f;
+    public volatile float dataZoom = 1.0f;
+    public volatile boolean paused = false;
     private float haloPhase = 0.0f;
+    private ImuSample frozenLatest = new ImuSample();
+    private List<ImuSample> frozenHist = new java.util.ArrayList<ImuSample>();
 
     // Viewports (in screen pixels from top-left)
     public final float[] vpDash3D = new float[4];
@@ -159,12 +163,22 @@ public final class Gl3DRenderer implements GLSurfaceView.Renderer {
         GLES20.glViewport(0, 0, viewW, viewH);
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
 
-        ImuSample latest = transport.getStore().getLatest();
+        ImuSample latest;
+        List<ImuSample> hist;
+        if (paused) {
+            latest = frozenLatest;
+            hist = frozenHist;
+        } else {
+            latest = transport.getStore().getLatest();
+            hist = transport.getStore().snapshotHistory();
+            frozenLatest = latest;
+            frozenHist = hist;
+        }
         if (activeTab == 0) {
             drawMainImuScene(latest, vpDash3D);
         } else if (activeTab == 1) {
-            List<ImuSample> hist = transport.getStore().snapshotHistory();
-            float[] ranges = {2.0f, 250.0f, 180.0f};
+            float z = Math.max(0.25f, dataZoom);
+            float[] ranges = {2.0f / z, 250.0f / z, 180.0f / z};
             float[][] cols = {{0.0f, 0.85f, 1.0f, 1f}, {1.0f, 0.71f, 0.18f, 1f}, {0.10f, 0.88f, 0.59f, 1f}};
             for (int i = 0; i < 3; i++) {
                 draw3DChart(vpCharts3D[i], chartYaw[i], chartPitch[i], hist, i, ranges[i], cols[i]);

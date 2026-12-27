@@ -55,9 +55,14 @@ public final class TelemetryOverlayView extends View {
     private final Paint dashPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final List<Btn> buttons = new ArrayList<Btn>();
 
+    private static final float[] ZOOM_LEVELS = {1.0f, 2.0f, 4.0f, 8.0f, 12.0f, 0.5f};
+
     private float flightFontSp = 13f;
     private int flightFontColorIdx = 0;
+    private int zoomIdx = 0;
     private boolean paused = false;
+    private ImuSample frozenLatest = new ImuSample();
+    private List<ImuSample> frozenHistory = new ArrayList<ImuSample>();
     private float lastTouchX, lastTouchY;
     private int dragTarget = -1;
 
@@ -84,8 +89,17 @@ public final class TelemetryOverlayView extends View {
         final float pad = 8f * s;
         final float headerH = 66f * s;
 
-        ImuSample latest = transport.getStore().getLatest();
-        List<ImuSample> history = transport.getStore().snapshotHistory();
+        ImuSample latest;
+        List<ImuSample> history;
+        if (paused) {
+            latest = frozenLatest;
+            history = frozenHistory;
+        } else {
+            latest = transport.getStore().getLatest();
+            history = transport.getStore().snapshotHistory();
+            frozenLatest = latest;
+            frozenHistory = history;
+        }
 
         drawHeaderBar(c, new RectF(pad, pad, W - pad, pad + headerH), latest, s);
 
@@ -218,15 +232,18 @@ public final class TelemetryOverlayView extends View {
 
     private void drawWaveform(Canvas c, RectF r, String title, String unit, List<ImuSample> hist, int mode, float fixedRng, float sc) {
         int acc = mode == 0 ? COL_CYAN : (mode == 1 ? COL_AMBER : COL_EMERALD);
+        float z = ZOOM_LEVELS[zoomIdx];
+        float maxAbs = fixedRng / z;
+        String zTag = z < 1f ? "0.5x" : String.format(Locale.US, "%.0fx", z);
         drawCard(c, r, title, acc, sc);
+        paint.setTypeface(Typeface.MONOSPACE);
+        paint.setColor(COL_MUTED);
+        paint.setTextSize(10f * sc);
+        paint.setTextAlign(Paint.Align.RIGHT);
+        c.drawText(String.format(Locale.US, "±%.2g%s (%s)", maxAbs, unit, zTag), r.right - 10 * sc, r.top + 18 * sc, paint);
+        paint.setTextAlign(Paint.Align.LEFT);
+
         RectF plot = new RectF(r.left + 20 * sc, r.top + 24 * sc, r.right - 10 * sc, r.bottom - 8 * sc);
-        float maxAbs = fixedRng;
-        for (ImuSample s : hist) {
-            float a = mode == 0 ? s.accX : (mode == 1 ? s.gyroX : s.roll);
-            float b = mode == 0 ? s.accY : (mode == 1 ? s.gyroY : s.pitch);
-            float d = mode == 0 ? s.accZ : (mode == 1 ? s.gyroZ : s.yaw);
-            maxAbs = Math.max(maxAbs, Math.max(Math.abs(a), Math.max(Math.abs(b), Math.abs(d))) * 1.1f);
-        }
         dashPaint.setColor(Color.argb(120, 45, 65, 95));
         dashPaint.setStrokeWidth(1f);
         c.drawLine(plot.left, plot.centerY(), plot.right, plot.centerY(), dashPaint);
@@ -405,29 +422,38 @@ public final class TelemetryOverlayView extends View {
     }
 
     private void drawControls(Canvas c, RectF r, boolean wide, float sc) {
-        drawCard(c, r, "BLE / CAN / DEMO CONTROLS", COL_AMBER, sc);
+        drawCard(c, r, "CONTROLS | CAL / PAUSE / ZOOM / RELEASE BT / REC", COL_AMBER, sc);
         float x0 = r.left + 8 * sc, y0 = r.top + 24 * sc, w = r.width() - 16 * sc, gap = 5 * sc;
         float diagH = 18f * sc;
         float availH = Math.max(24 * sc, r.bottom - y0 - diagH - 6 * sc);
+        float z = ZOOM_LEVELS[zoomIdx];
+        String zoomLbl = z < 1f ? "Zoom:0.5x" : String.format(Locale.US, "Zoom:%.0fx", z);
+        String recLbl = transport.isRecording() ? ("Rec:" + transport.getRecordedSamples()) : "Rec Axes";
+        String pauseLbl = paused ? "Resume" : "Pause";
+
         if (wide) {
             float bh = Math.min(32f * sc, availH);
-            float bw = (w - 5 * gap) / 6f;
-            drawBtn(c, "rescan", "Rescan BLE", new RectF(x0, y0, x0 + bw, y0 + bh), COL_CYAN, false, sc);
-            drawBtn(c, "demo", "Demo Mode", new RectF(x0 + bw + gap, y0, x0 + 2 * bw + gap, y0 + bh), COL_VIOLET, transport.isDemoMode(), sc);
-            drawBtn(c, "reset3d", "Reset 3D", new RectF(x0 + 2 * (bw + gap), y0, x0 + 3 * bw + 2 * gap, y0 + bh), COL_EMERALD, false, sc);
-            drawBtn(c, "acccal", "Accel Cal", new RectF(x0 + 3 * (bw + gap), y0, x0 + 4 * bw + 3 * gap, y0 + bh), COL_CYAN, false, sc);
-            drawBtn(c, "zeroyaw", "Zero Yaw", new RectF(x0 + 4 * (bw + gap), y0, x0 + 5 * bw + 4 * gap, y0 + bh), COL_MAGENTA, false, sc);
-            drawBtn(c, "r50", "50 Hz", new RectF(x0 + 5 * (bw + gap), y0, x0 + w, y0 + bh), COL_AMBER, false, sc);
+            float bw = (w - 7 * gap) / 8f;
+            drawBtn(c, "rescan", "Rescan", new RectF(x0, y0, x0 + bw, y0 + bh), COL_CYAN, false, sc);
+            drawBtn(c, "rel_bt", "Release BT", new RectF(x0 + bw + gap, y0, x0 + 2 * bw + gap, y0 + bh), COL_RED, false, sc);
+            drawBtn(c, "pause", pauseLbl, new RectF(x0 + 2 * (bw + gap), y0, x0 + 3 * bw + 2 * gap, y0 + bh), COL_AMBER, paused, sc);
+            drawBtn(c, "cal1", "1-Click Cal", new RectF(x0 + 3 * (bw + gap), y0, x0 + 4 * bw + 3 * gap, y0 + bh), COL_EMERALD, false, sc);
+            drawBtn(c, "zoom", zoomLbl, new RectF(x0 + 4 * (bw + gap), y0, x0 + 5 * bw + 4 * gap, y0 + bh), COL_CYAN, z != 1f, sc);
+            drawBtn(c, "rec", recLbl, new RectF(x0 + 5 * (bw + gap), y0, x0 + 6 * bw + 5 * gap, y0 + bh), COL_RED, transport.isRecording(), sc);
+            drawBtn(c, "demo", "Demo", new RectF(x0 + 6 * (bw + gap), y0, x0 + 7 * bw + 6 * gap, y0 + bh), COL_VIOLET, transport.isDemoMode(), sc);
+            drawBtn(c, "reset3d", "Reset 3D", new RectF(x0 + 7 * (bw + gap), y0, x0 + w, y0 + bh), COL_EMERALD, false, sc);
         } else {
             float bh = Math.min(30f * sc, (availH - gap) / 2f);
-            float bw = (w - 2 * gap) / 3f;
-            drawBtn(c, "rescan", "Rescan BLE", new RectF(x0, y0, x0 + bw, y0 + bh), COL_CYAN, false, sc);
-            drawBtn(c, "demo", "Demo Mode", new RectF(x0 + bw + gap, y0, x0 + 2 * bw + gap, y0 + bh), COL_VIOLET, transport.isDemoMode(), sc);
-            drawBtn(c, "reset3d", "Reset 3D", new RectF(x0 + 2 * (bw + gap), y0, x0 + w, y0 + bh), COL_EMERALD, false, sc);
+            float bw = (w - 3 * gap) / 4f;
+            drawBtn(c, "rescan", "Rescan", new RectF(x0, y0, x0 + bw, y0 + bh), COL_CYAN, false, sc);
+            drawBtn(c, "rel_bt", "Release BT", new RectF(x0 + bw + gap, y0, x0 + 2 * bw + gap, y0 + bh), COL_RED, false, sc);
+            drawBtn(c, "pause", pauseLbl, new RectF(x0 + 2 * (bw + gap), y0, x0 + 3 * bw + 2 * gap, y0 + bh), COL_AMBER, paused, sc);
+            drawBtn(c, "cal1", "1-Click Cal", new RectF(x0 + 3 * (bw + gap), y0, x0 + w, y0 + bh), COL_EMERALD, false, sc);
             y0 += bh + gap;
-            drawBtn(c, "acccal", "Accel Cal", new RectF(x0, y0, x0 + bw, y0 + bh), COL_CYAN, false, sc);
-            drawBtn(c, "zeroyaw", "Zero Yaw", new RectF(x0 + bw + gap, y0, x0 + 2 * bw + gap, y0 + bh), COL_MAGENTA, false, sc);
-            drawBtn(c, "r50", "50 Hz", new RectF(x0 + 2 * (bw + gap), y0, x0 + w, y0 + bh), COL_AMBER, false, sc);
+            drawBtn(c, "zoom", zoomLbl, new RectF(x0, y0, x0 + bw, y0 + bh), COL_CYAN, z != 1f, sc);
+            drawBtn(c, "rec", recLbl, new RectF(x0 + bw + gap, y0, x0 + 2 * bw + gap, y0 + bh), COL_RED, transport.isRecording(), sc);
+            drawBtn(c, "demo", "Demo", new RectF(x0 + 2 * (bw + gap), y0, x0 + 3 * bw + 2 * gap, y0 + bh), COL_VIOLET, transport.isDemoMode(), sc);
+            drawBtn(c, "reset3d", "Reset 3D", new RectF(x0 + 3 * (bw + gap), y0, x0 + w, y0 + bh), COL_EMERALD, false, sc);
         }
         paint.setTypeface(Typeface.MONOSPACE);
         paint.setColor(COL_MUTED);
@@ -441,21 +467,23 @@ public final class TelemetryOverlayView extends View {
         float bh = Math.min(28f * sc, Math.max(18f * sc, (r.bottom - y0 - 8 * sc - gap) / 2f));
         float bw8 = (w - 7 * gap) / 8f;
         drawBtn(c, "rescan", "Rescan", new RectF(x0, y0, x0 + bw8, y0 + bh), COL_CYAN, false, sc);
-        drawBtn(c, "demo", "Demo", new RectF(x0 + bw8 + gap, y0, x0 + 2*bw8 + gap, y0 + bh), COL_VIOLET, transport.isDemoMode(), sc);
-        drawBtn(c, "font_dec", "Font-", new RectF(x0 + 2*(bw8 + gap), y0, x0 + 3*bw8 + 2*gap, y0 + bh), COL_CYAN, false, sc);
-        drawBtn(c, "font_inc", String.format(Locale.US, "F:%.0f+", flightFontSp), new RectF(x0 + 3*(bw8 + gap), y0, x0 + 4*bw8 + 3*gap, y0 + bh), COL_CYAN, false, sc);
-        drawBtn(c, "font_col", FONT_COL_NAMES[flightFontColorIdx % 6], new RectF(x0 + 4*(bw8 + gap), y0, x0 + 5*bw8 + 4*gap, y0 + bh), COL_AMBER, true, sc);
-        drawBtn(c, "halo_w", String.format(Locale.US, "W:%.1fx", gl3d.haloWidth), new RectF(x0 + 5*(bw8 + gap), y0, x0 + 6*bw8 + 5*gap, y0 + bh), COL_CYAN, false, sc);
-        drawBtn(c, "halo_l", String.format(Locale.US, "L:%.0f°", gl3d.haloLightAngle), new RectF(x0 + 6*(bw8 + gap), y0, x0 + 7*bw8 + 6*gap, y0 + bh), COL_AMBER, false, sc);
-        String dir = gl3d.haloDir == 1 ? "CW" : (gl3d.haloDir == -1 ? "CCW" : "Stat");
-        drawBtn(c, "halo_d", "Dir:" + dir, new RectF(x0 + 7*(bw8 + gap), y0, x0 + w, y0 + bh), COL_EMERALD, gl3d.haloDir != 0, sc);
+        drawBtn(c, "rel_bt", "Rel BT", new RectF(x0 + bw8 + gap, y0, x0 + 2*bw8 + gap, y0 + bh), COL_RED, false, sc);
+        drawBtn(c, "pause", paused ? "Resume" : "Pause", new RectF(x0 + 2*(bw8 + gap), y0, x0 + 3*bw8 + 2*gap, y0 + bh), COL_AMBER, paused, sc);
+        drawBtn(c, "cal1", "1-Click Cal", new RectF(x0 + 3*(bw8 + gap), y0, x0 + 4*bw8 + 3*gap, y0 + bh), COL_EMERALD, false, sc);
+        drawBtn(c, "font_dec", "Font-", new RectF(x0 + 4*(bw8 + gap), y0, x0 + 5*bw8 + 4*gap, y0 + bh), COL_CYAN, false, sc);
+        drawBtn(c, "font_inc", String.format(Locale.US, "F:%.0f+", flightFontSp), new RectF(x0 + 5*(bw8 + gap), y0, x0 + 6*bw8 + 5*gap, y0 + bh), COL_CYAN, false, sc);
+        drawBtn(c, "font_col", FONT_COL_NAMES[flightFontColorIdx % 6], new RectF(x0 + 6*(bw8 + gap), y0, x0 + 7*bw8 + 6*gap, y0 + bh), COL_AMBER, true, sc);
+        drawBtn(c, "rec", transport.isRecording() ? ("Rec:" + transport.getRecordedSamples()) : "Rec Axes", new RectF(x0 + 7*(bw8 + gap), y0, x0 + w, y0 + bh), COL_RED, transport.isRecording(), sc);
 
         y0 += bh + gap;
-        float bw4 = (w - 3 * gap) / 4f;
-        drawBtn(c, "halo_col", "Halo: " + HALO_COL_NAMES[gl3d.haloColorIdx % 6], new RectF(x0, y0, x0 + bw4, y0 + bh), COL_VIOLET, true, sc);
-        drawBtn(c, "halo_sz", String.format(Locale.US, "Size: %.2fx", gl3d.haloScale), new RectF(x0 + bw4 + gap, y0, x0 + 2*bw4 + gap, y0 + bh), COL_CYAN, false, sc);
-        drawBtn(c, "halo_al", String.format(Locale.US, "Alpha: %.0f%%", gl3d.haloAlpha * 100), new RectF(x0 + 2*(bw4 + gap), y0, x0 + 3*bw4 + 2*gap, y0 + bh), COL_MAGENTA, false, sc);
-        drawBtn(c, "zeroyaw", "Zero Yaw", new RectF(x0 + 3*(bw4 + gap), y0, x0 + w, y0 + bh), COL_EMERALD, false, sc);
+        float bw6 = (w - 5 * gap) / 6f;
+        drawBtn(c, "halo_w", String.format(Locale.US, "W:%.1fx", gl3d.haloWidth), new RectF(x0, y0, x0 + bw6, y0 + bh), COL_CYAN, false, sc);
+        drawBtn(c, "halo_l", String.format(Locale.US, "L:%.0f°", gl3d.haloLightAngle), new RectF(x0 + bw6 + gap, y0, x0 + 2*bw6 + gap, y0 + bh), COL_AMBER, false, sc);
+        String dir = gl3d.haloDir == 1 ? "CW" : (gl3d.haloDir == -1 ? "CCW" : "Stat");
+        drawBtn(c, "halo_d", "Dir:" + dir, new RectF(x0 + 2*(bw6 + gap), y0, x0 + 3*bw6 + 2*gap, y0 + bh), COL_EMERALD, gl3d.haloDir != 0, sc);
+        drawBtn(c, "halo_col", "Halo:" + HALO_COL_NAMES[gl3d.haloColorIdx % 6], new RectF(x0 + 3*(bw6 + gap), y0, x0 + 4*bw6 + 3*gap, y0 + bh), COL_VIOLET, true, sc);
+        drawBtn(c, "halo_sz", String.format(Locale.US, "Sz:%.2fx", gl3d.haloScale), new RectF(x0 + 4*(bw6 + gap), y0, x0 + 5*bw6 + 4*gap, y0 + bh), COL_CYAN, false, sc);
+        drawBtn(c, "halo_al", String.format(Locale.US, "Al:%.0f%%", gl3d.haloAlpha * 100), new RectF(x0 + 5*(bw6 + gap), y0, x0 + w, y0 + bh), COL_MAGENTA, false, sc);
     }
 
     private void drawBtn(Canvas c, String id, String label, RectF r, int acc, boolean active, float sc) {
@@ -518,6 +546,11 @@ public final class TelemetryOverlayView extends View {
         else if ("tab_1".equals(id)) gl3d.activeTab = 1;
         else if ("tab_2".equals(id)) gl3d.activeTab = 2;
         else if ("rescan".equals(id)) transport.rescan();
+        else if ("rel_bt".equals(id)) transport.releaseBluetooth();
+        else if ("pause".equals(id)) { paused = !paused; gl3d.paused = paused; }
+        else if ("cal1".equals(id)) transport.sendOneClickCal();
+        else if ("zoom".equals(id)) { zoomIdx = (zoomIdx + 1) % ZOOM_LEVELS.length; gl3d.dataZoom = ZOOM_LEVELS[zoomIdx]; }
+        else if ("rec".equals(id)) transport.toggleRecording();
         else if ("demo".equals(id)) transport.setDemoMode(!transport.isDemoMode());
         else if ("reset3d".equals(id)) {
             gl3d.camYaw = 0.65f; gl3d.camPitch = 0.42f;

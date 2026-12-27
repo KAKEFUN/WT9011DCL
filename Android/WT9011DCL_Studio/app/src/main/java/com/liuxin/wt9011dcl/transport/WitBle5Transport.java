@@ -19,6 +19,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 
+import com.liuxin.wt9011dcl.model.AxisCsvRecorder;
 import com.liuxin.wt9011dcl.model.CanFrame;
 import com.liuxin.wt9011dcl.model.ImuSample;
 import com.liuxin.wt9011dcl.model.TelemetryStore;
@@ -84,9 +85,11 @@ public final class WitBle5Transport {
 
     // Optional CAN Bus adapter
     private ICanBusAdapter canAdapter;
+    private final AxisCsvRecorder recorder;
 
     public WitBle5Transport(Context ctx) {
         this.context = ctx.getApplicationContext();
+        this.recorder = new AxisCsvRecorder(this.context);
     }
 
     public TelemetryStore getStore() { return store; }
@@ -100,6 +103,20 @@ public final class WitBle5Transport {
     public long getRxByteCount() { return rxByteCount; }
     public String getDiagText() { return diagText; }
     public String getLastCanHex() { return lastCanHex; }
+    public boolean isRecording() { return recorder.isRecording(); }
+    public long getRecordedSamples() { return recorder.getRecordedSamples(); }
+    public String getLastRecordPath() { return recorder.getLastDirPath(); }
+
+    public void toggleRecording() {
+        if (recorder.isRecording()) {
+            long n = recorder.getRecordedSamples();
+            recorder.stop();
+            diagText = "REC saved " + n + " samples -> " + recorder.getLastDirPath();
+        } else {
+            boolean ok = recorder.start();
+            diagText = ok ? ("REC started -> " + recorder.getLastDirPath()) : "REC failed (storage permission?)";
+        }
+    }
 
     public void attachCanAdapter(ICanBusAdapter adapter) {
         this.canAdapter = adapter;
@@ -150,12 +167,28 @@ public final class WitBle5Transport {
 
     public void stop() {
         running = false;
+        recorder.stop();
         stopBleScan();
         disconnectGatt();
         if (canAdapter != null) canAdapter.close();
         if (workerThread != null) {
             try { workerThread.join(500); } catch (InterruptedException ignored) {}
         }
+    }
+
+    public void releaseBluetooth() {
+        demoMode = false;
+        connectGeneration++;
+        stopBleScan();
+        disconnectGatt();
+        state = State.IDLE;
+        activeDeviceName = "Released";
+        activeMac = "--";
+        activeRssi = -127;
+        packetRateHz = 0.0f;
+        cccdReady = false;
+        statusText = "Bluetooth Released";
+        diagText = "BLE: released (tap Rescan to reconnect)";
     }
 
     public void rescan() {
@@ -499,6 +532,7 @@ public final class WitBle5Transport {
             snap = working.copy();
         }
         store.pushSample(snap);
+        recorder.writeSample(snap);
     }
 
     private void parsePacket11(byte[] p, int o, int type) {
@@ -666,6 +700,33 @@ public final class WitBle5Transport {
     public void sendZeroYaw() { sendUnlockedCmd((byte)0x01, (byte)0x04, (byte)0x00, false); }
     public void sendReturnRate(byte rate) { sendUnlockedCmd((byte)0x03, rate, (byte)0x00, true); }
     public void sendAlgorithm(boolean sixAxis) { sendUnlockedCmd((byte)0x24, (byte)(sixAxis ? 1 : 0), (byte)0x00, true); }
+
+    public void sendOneClickCal() {
+        if (demoMode) {
+            diagText = "CAL: Demo mode (connect real WT9011DCL)";
+            return;
+        }
+        if (state != State.CONNECTED) {
+            diagText = "CAL: Not connected";
+            return;
+        }
+        statusText = "Calibrating Accel + Zero Yaw...";
+        diagText = "CAL: unlocking -> Accel Cal -> Zero Yaw -> Save";
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                writeCmd(new byte[]{(byte)0xFF, (byte)0xAA, 0x69, (byte)0x88, (byte)0xB5});
+                sleepQuiet(80);
+                writeCmd(new byte[]{(byte)0xFF, (byte)0xAA, 0x01, 0x01, 0x00}); // Accel Cal
+                sleepQuiet(150);
+                writeCmd(new byte[]{(byte)0xFF, (byte)0xAA, 0x01, 0x04, 0x00}); // Zero Yaw
+                sleepQuiet(100);
+                writeCmd(new byte[]{(byte)0xFF, (byte)0xAA, 0x00, 0x00, 0x00}); // Save
+                diagText = "CAL: One-Click Cal done (Accel + Yaw saved)";
+                statusText = "Connected — Calibrated";
+            }
+        }).start();
+    }
 
     private void stepDemo(double t) {
         float roll  = 24.0f * (float)Math.sin(t * 1.15) + 6.0f * (float)Math.cos(t * 2.7);
