@@ -55,6 +55,7 @@ public final class WitBle5Transport {
     private volatile State state = State.IDLE;
     private volatile boolean running = false;
     private volatile boolean demoMode = false;
+    private volatile boolean flip180 = true; // Compensate inverted Z-axis / face-up +180deg roll
     private volatile String statusText = "Initializing BLE 5.0...";
     private volatile String activeDeviceName = "No Sensor";
     private volatile String activeMac = "--";
@@ -86,10 +87,13 @@ public final class WitBle5Transport {
     // Optional CAN Bus adapter
     private ICanBusAdapter canAdapter;
     private final AxisCsvRecorder recorder;
+    private BuiltInImuSource builtInImu;
+    private volatile boolean useBuiltInImu = false;
 
     public WitBle5Transport(Context ctx) {
         this.context = ctx.getApplicationContext();
         this.recorder = new AxisCsvRecorder(this.context);
+        this.builtInImu = BuiltInImuSource.probeAndCreate(this.context);
     }
 
     public TelemetryStore getStore() { return store; }
@@ -106,6 +110,61 @@ public final class WitBle5Transport {
     public boolean isRecording() { return recorder.isRecording(); }
     public long getRecordedSamples() { return recorder.getRecordedSamples(); }
     public String getLastRecordPath() { return recorder.getLastDirPath(); }
+    public boolean isAxisEnabled(int idx) { return recorder.isAxisEnabled(idx); }
+    public void toggleAxis(int idx) { recorder.toggleAxis(idx); }
+    public int getEnabledAxisCount() { return recorder.getEnabledAxisCount(); }
+    public boolean isFlip180() { return flip180; }
+    public void toggleFlip180() {
+        flip180 = !flip180;
+        diagText = "MOUNT: Flip180 " + (flip180 ? "ON" : "OFF");
+    }
+
+    public boolean hasBuiltInImu() { return builtInImu != null; }
+    public BuiltInImuSource getBuiltInImu() { return builtInImu; }
+    public boolean isUseBuiltInImu() { return useBuiltInImu; }
+
+    public boolean probeBuiltInImu() {
+        if (builtInImu != null && builtInImu.isActive()) builtInImu.stop();
+        builtInImu = BuiltInImuSource.probeAndCreate(context);
+        if (builtInImu != null) {
+            diagText = "BUILTIN: " + builtInImu.getProbeSummary();
+            return true;
+        } else {
+            useBuiltInImu = false;
+            diagText = "BUILTIN: No internal IMU sensors found";
+            return false;
+        }
+    }
+
+    public void setUseBuiltInImu(boolean enable) {
+        if (enable) {
+            if (builtInImu == null && !probeBuiltInImu()) return;
+            demoMode = false;
+            useBuiltInImu = true;
+            connectGeneration++;
+            stopBleScan();
+            disconnectGatt();
+            store.clearHistory();
+            packetRateHz = 0.0f;
+            activeDeviceName = "BUILT-IN IMU";
+            activeMac = "INTERNAL";
+            activeRssi = 0;
+            state = State.CONNECTED;
+            statusText = "Built-in IMU Active (" + builtInImu.getProbeSummary() + ")";
+            diagText = "BUILTIN: streaming " + builtInImu.getProbeSummary();
+            builtInImu.start(new BuiltInImuSource.SampleCallback() {
+                @Override
+                public void onBuiltInSample(ImuSample sample) {
+                    if (!useBuiltInImu) return;
+                    pushNormalizedSample(sample);
+                }
+            });
+        } else {
+            useBuiltInImu = false;
+            if (builtInImu != null) builtInImu.stop();
+            rescan();
+        }
+    }
 
     public void toggleRecording() {
         if (recorder.isRecording()) {
@@ -113,8 +172,12 @@ public final class WitBle5Transport {
             recorder.stop();
             diagText = "REC saved " + n + " samples -> " + recorder.getLastDirPath();
         } else {
+            if (recorder.getEnabledAxisCount() == 0) {
+                diagText = "REC: select at least 1 axis first!";
+                return;
+            }
             boolean ok = recorder.start();
-            diagText = ok ? ("REC started -> " + recorder.getLastDirPath()) : "REC failed (storage permission?)";
+            diagText = ok ? ("REC (" + recorder.getEnabledAxisCount() + " axes) -> " + recorder.getLastDirPath()) : "REC failed (storage permission?)";
         }
     }
 
@@ -168,6 +231,7 @@ public final class WitBle5Transport {
     public void stop() {
         running = false;
         recorder.stop();
+        if (builtInImu != null) builtInImu.stop();
         stopBleScan();
         disconnectGatt();
         if (canAdapter != null) canAdapter.close();
@@ -193,6 +257,8 @@ public final class WitBle5Transport {
 
     public void rescan() {
         demoMode = false;
+        useBuiltInImu = false;
+        if (builtInImu != null) builtInImu.stop();
         connectGeneration++;
         disconnectGatt();
         store.clearHistory();
@@ -518,6 +584,16 @@ public final class WitBle5Transport {
     }
 
     private void commitWorkingSample() {
+        if (useBuiltInImu) return;
+        ImuSample snap;
+        synchronized (sampleLock) {
+            working.timestampSec = (System.nanoTime() - startTimeNs) / 1e9;
+            snap = working.copy();
+        }
+        pushNormalizedSample(snap);
+    }
+
+    private void pushNormalizedSample(ImuSample snap) {
         long nowMs = System.currentTimeMillis();
         rateWinCount++;
         parsedPacketCount++;
@@ -526,10 +602,16 @@ public final class WitBle5Transport {
             rateWinCount = 0;
             rateWinStartMs = nowMs;
         }
-        ImuSample snap;
-        synchronized (sampleLock) {
-            working.timestampSec = (System.nanoTime() - startTimeNs) / 1e9;
-            snap = working.copy();
+        if (flip180 && !demoMode) {
+            float r = snap.roll + 180.0f;
+            while (r > 180.0f) r -= 360.0f;
+            while (r < -180.0f) r += 360.0f;
+            snap.roll = r;
+            snap.pitch = -snap.pitch;
+            snap.accY = -snap.accY;
+            snap.accZ = -snap.accZ;
+            snap.gyroY = -snap.gyroY;
+            snap.gyroZ = -snap.gyroZ;
         }
         store.pushSample(snap);
         recorder.writeSample(snap);

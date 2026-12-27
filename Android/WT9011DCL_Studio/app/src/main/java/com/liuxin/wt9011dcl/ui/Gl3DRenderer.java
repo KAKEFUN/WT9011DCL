@@ -116,6 +116,7 @@ public final class Gl3DRenderer implements GLSurfaceView.Renderer {
     public volatile float haloAlpha = 0.72f;
     public volatile float dataZoom = 1.0f;
     public volatile boolean paused = false;
+    public volatile int themeMode = 0; // 0=Dark, 1=Light, 2=MidGray, 3=Immersive
     private float haloPhase = 0.0f;
     private ImuSample frozenLatest = new ImuSample();
     private List<ImuSample> frozenHist = new java.util.ArrayList<ImuSample>();
@@ -159,6 +160,15 @@ public final class Gl3DRenderer implements GLSurfaceView.Renderer {
 
     @Override
     public void onDrawFrame(GL10 gl) {
+        if (themeMode == 1) {
+            GLES20.glClearColor(240f / 255f, 244f / 255f, 250f / 255f, 1f);
+        } else if (themeMode == 2) {
+            GLES20.glClearColor(58f / 255f, 64f / 255f, 74f / 255f, 1f);
+        } else if (themeMode == 3) {
+            GLES20.glClearColor(246f / 255f, 248f / 255f, 252f / 255f, 1f);
+        } else {
+            GLES20.glClearColor(10f / 255f, 14f / 255f, 23f / 255f, 1f);
+        }
         GLES20.glDisable(GLES20.GL_SCISSOR_TEST);
         GLES20.glViewport(0, 0, viewW, viewH);
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
@@ -185,9 +195,10 @@ public final class Gl3DRenderer implements GLSurfaceView.Renderer {
             }
         } else if (activeTab == 2) {
             if (haloDir != 0) haloPhase += haloDir * 0.045f;
-            drawHalo(vpFlightHoriz, latest.pitch * 0.25f, latest.roll * 0.25f);
-            drawHalo(vpFlightComp,  8.0f, latest.yaw * 0.18f);
+            drawDynamicGrid(vpFlightHoriz, latest.pitch * 0.35f, latest.roll * 0.35f);
+            drawDynamicGrid(vpFlightComp,  12.0f, latest.yaw * 0.25f);
         }
+        // activeTab 3 (RECORD) and 4 (SETTINGS) are pure 2D pages
         GLES20.glDisable(GLES20.GL_SCISSOR_TEST);
     }
 
@@ -270,18 +281,20 @@ public final class Gl3DRenderer implements GLSurfaceView.Renderer {
         drawLines(dynTraceVB, 0, ptr / 10, matVP);
     }
 
-    private void drawHalo(float[] r, float tiltXDeg, float tiltYDeg) {
+    private void drawDynamicGrid(float[] r, float tiltXDeg, float tiltYDeg) {
         if (r[2] <= r[0]) return;
         setViewportRect(r);
         float aspect = (r[2] - r[0]) / Math.max(r[3] - r[1], 1f);
-        Matrix.setLookAtM(matView, 0, 0, 0, -2.95f, 0, 0, 0, 0, 1, 0);
-        Matrix.perspectiveM(matProj, 0, 42f, aspect, 0.1f, 20f);
+        Matrix.setLookAtM(matView, 0, 0, 0, -3.1f, 0, 0, 0, 0, 1, 0);
+        Matrix.perspectiveM(matProj, 0, 44f, aspect, 0.1f, 20f);
         Matrix.multiplyMM(matVP, 0, matProj, 0, matView, 0);
 
         Matrix.setIdentityM(matWorld, 0);
-        Matrix.rotateM(matWorld, 0, tiltYDeg, 0, 1, 0);
-        Matrix.rotateM(matWorld, 0, tiltXDeg, 1, 0, 0);
-        Matrix.scaleM(matWorld, 0, haloScale, haloScale, haloScale);
+        Matrix.rotateM(matWorld, 0, tiltYDeg + (float)Math.sin(haloPhase * 0.65f) * 26f, 0, 1, 0);
+        Matrix.rotateM(matWorld, 0, tiltXDeg + (float)Math.cos(haloPhase * 0.50f) * 22f, 1, 0, 0);
+        Matrix.rotateM(matWorld, 0, (float)Math.sin(haloPhase * 0.35f) * 16f, 0, 0, 1);
+        float dynScale = haloScale * (0.92f + 0.14f * (float)Math.sin(haloPhase * 0.90f));
+        Matrix.scaleM(matWorld, 0, dynScale, dynScale, dynScale);
         Matrix.multiplyMM(matMVP, 0, matVP, 0, matWorld, 0);
 
         float[][] palette = {
@@ -289,19 +302,46 @@ public final class Gl3DRenderer implements GLSurfaceView.Renderer {
             {0.98f, 0.28f, 0.65f}, {0.98f, 0.22f, 0.24f}, {0.95f, 0.97f, 1.00f}
         };
         float[] hc = palette[haloColorIdx % 6];
+        float br = Math.max(0.15f, Math.min(1.0f, haloAlpha));
 
-        GLES20.glEnable(GLES20.GL_BLEND);
-        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
-        GLES20.glUseProgram(progHalo);
-        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(progHalo, "uMVP"), 1, false, matMVP, 0);
-        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(progHalo, "uWorld"), 1, false, matWorld, 0);
-        GLES20.glUniform4f(GLES20.glGetUniformLocation(progHalo, "uLightDir"), hc[0], hc[1], hc[2], haloAlpha);
-        GLES20.glUniform4f(GLES20.glGetUniformLocation(progHalo, "uHaloParams"),
-                haloWidth, (float)Math.toRadians(haloLightAngle), haloPhase, haloAlpha);
+        final int N = 10;
+        final float span = 1.35f;
+        final int maxVerts = (N + 1) * N * 4;
+        float[] buf = new float[maxVerts * 10];
+        int ptr = 0;
 
-        bindAttr(progHalo, haloVB, true, false);
-        GLES20.glDrawElements(GLES20.GL_TRIANGLES, haloIndexCount, GLES20.GL_UNSIGNED_SHORT, haloIB);
-        GLES20.glDisable(GLES20.GL_BLEND);
+        for (int pass = 0; pass < 2; pass++) {
+            for (int i = 0; i <= N; i++) {
+                float u = -span + (2f * span * i) / N;
+                for (int j = 0; j < N; j++) {
+                    float v0 = -span + (2f * span * j) / N;
+                    float v1 = -span + (2f * span * (j + 1)) / N;
+                    float x0 = (pass == 0) ? u : v0;
+                    float y0 = (pass == 0) ? v0 : u;
+                    float x1 = (pass == 0) ? u : v1;
+                    float y1 = (pass == 0) ? v1 : u;
+
+                    float r0 = (float)Math.sqrt(x0 * x0 + y0 * y0);
+                    float r1 = (float)Math.sqrt(x1 * x1 + y1 * y1);
+                    float z0 = 0.22f * haloWidth * (float)Math.sin(r0 * 3.4f - haloPhase * 1.4f);
+                    float z1 = 0.22f * haloWidth * (float)Math.sin(r1 * 3.4f - haloPhase * 1.4f);
+                    float p0 = 1.0f + 0.12f * (float)Math.cos(x0 * 2.2f + haloPhase) * (float)Math.sin(y0 * 2.2f - haloPhase);
+                    float p1 = 1.0f + 0.12f * (float)Math.cos(x1 * 2.2f + haloPhase) * (float)Math.sin(y1 * 2.2f - haloPhase);
+
+                    float f0 = br * Math.max(0.25f, 1.0f - r0 * 0.30f);
+                    float f1 = br * Math.max(0.25f, 1.0f - r1 * 0.30f);
+                    ptr = putRawPt(buf, ptr, x0 * p0, y0 * p0, z0, hc[0] * f0, hc[1] * f0, hc[2] * f0, 1f);
+                    ptr = putRawPt(buf, ptr, x1 * p1, y1 * p1, z1, hc[0] * f1, hc[1] * f1, hc[2] * f1, 1f);
+                }
+            }
+        }
+
+        if (dynTraceVB.capacity() < ptr) {
+            dynTraceVB = ByteBuffer.allocateDirect(ptr * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        }
+        dynTraceVB.clear();
+        dynTraceVB.put(buf, 0, ptr).position(0);
+        drawLines(dynTraceVB, 0, ptr / 10, matMVP);
     }
 
     private void drawLines(FloatBuffer vb, int startVert, int count, float[] mvp) {

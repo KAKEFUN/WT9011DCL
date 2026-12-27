@@ -30,6 +30,11 @@ public final class AxisCsvRecorder {
 
     private final Context context;
     private final Object lock = new Object();
+    private final boolean[] enabledAxes = {
+        false, false, false, // Ax, Ay, Az
+        false, false, false, // Gx, Gy, Gz
+        true, true, true     // Roll, Pitch, Yaw
+    };
     private BufferedWriter[] writers;
     private volatile boolean recording = false;
     private volatile long recordedSamples = 0;
@@ -43,9 +48,25 @@ public final class AxisCsvRecorder {
     public long getRecordedSamples() { return recordedSamples; }
     public String getLastDirPath() { return lastDirPath; }
 
+    public boolean isAxisEnabled(int idx) {
+        return idx >= 0 && idx < enabledAxes.length && enabledAxes[idx];
+    }
+
+    public void toggleAxis(int idx) {
+        if (recording || idx < 0 || idx >= enabledAxes.length) return;
+        enabledAxes[idx] = !enabledAxes[idx];
+    }
+
+    public int getEnabledAxisCount() {
+        int c = 0;
+        for (boolean b : enabledAxes) if (b) c++;
+        return c;
+    }
+
     public boolean start() {
         synchronized (lock) {
             if (recording) return true;
+            if (getEnabledAxisCount() == 0) return false;
             String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
             File base = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
             File dir = new File(new File(base, "WT9011DCL_Logs"), stamp);
@@ -60,6 +81,7 @@ public final class AxisCsvRecorder {
             writers = new BufferedWriter[FILE_NAMES.length];
             try {
                 for (int i = 0; i < FILE_NAMES.length; i++) {
+                    if (!enabledAxes[i]) continue;
                     writers[i] = new BufferedWriter(new FileWriter(new File(dir, FILE_NAMES[i]), false), 4096);
                     writers[i].write(HEADERS[i]);
                     writers[i].newLine();
@@ -86,6 +108,7 @@ public final class AxisCsvRecorder {
             };
             try {
                 for (int i = 0; i < vals.length; i++) {
+                    if (writers[i] == null) continue;
                     writers[i].write(String.format(Locale.US, "%.4f,%.5f", s.timestampSec, vals[i]));
                     writers[i].newLine();
                 }
