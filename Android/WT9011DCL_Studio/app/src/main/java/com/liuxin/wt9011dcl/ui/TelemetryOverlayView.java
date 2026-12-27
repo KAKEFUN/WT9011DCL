@@ -77,133 +77,150 @@ public final class TelemetryOverlayView extends View {
 
         final float W = getWidth();
         final float H = getHeight();
-        final float pad = 10f;
-        final float headerH = 54f;
+        if (W <= 0 || H <= 0) {
+            postInvalidateDelayed(33);
+            return;
+        }
+        final float s = Math.max(0.68f, Math.min(1.6f, Math.min(W / 1024f, H / 600f)));
+        final float pad = 8f * s;
+        final float headerH = 66f * s;
 
         ImuSample latest = transport.getStore().getLatest();
         List<ImuSample> history = transport.getStore().snapshotHistory();
 
-        drawHeaderBar(c, new RectF(pad, pad, W - pad, pad + headerH), latest);
+        drawHeaderBar(c, new RectF(pad, pad, W - pad, pad + headerH), latest, s);
 
         float bodyTop = pad + headerH + pad;
         float bodyH = H - bodyTop - pad;
 
         if (gl3d.activeTab == 0) {
-            float leftW = Math.max(300f, Math.min(460f, W * 0.36f));
-            float h3D = bodyH * 0.54f;
+            float leftW = Math.max(240f * s, Math.min(440f * s, W * 0.37f));
+            float ctrlH = Math.max(115f * s, bodyH * 0.38f);
+            float h3D = Math.max(100f * s, bodyH - ctrlH - pad);
             RectF card3D = new RectF(pad, bodyTop, pad + leftW, bodyTop + h3D);
-            gl3d.vpDash3D[0] = card3D.left + 6; gl3d.vpDash3D[1] = card3D.top + 28;
-            gl3d.vpDash3D[2] = card3D.right - 6; gl3d.vpDash3D[3] = card3D.bottom - 28;
-            draw3DFrame(c, card3D, "3D ATTITUDE VISUALIZER (Drag to Orbit)", COL_CYAN,
-                    String.format(Locale.US, "R:%+.1f°  P:%+.1f°  Y:%+.1f°", latest.roll, latest.pitch, latest.yaw));
+            gl3d.vpDash3D[0] = card3D.left + 6; gl3d.vpDash3D[1] = card3D.top + 26 * s;
+            gl3d.vpDash3D[2] = card3D.right - 6; gl3d.vpDash3D[3] = card3D.bottom - 24 * s;
+            draw3DFrame(c, card3D, "3D ATTITUDE (Drag)", COL_CYAN,
+                    String.format(Locale.US, "R:%+.1f° P:%+.1f° Y:%+.1f°", latest.roll, latest.pitch, latest.yaw), s);
 
-            drawControls(c, new RectF(pad, card3D.bottom + pad, pad + leftW, bodyTop + bodyH), false);
+            drawControls(c, new RectF(pad, card3D.bottom + pad, pad + leftW, bodyTop + bodyH), false, s);
 
             float rightL = pad + leftW + pad;
             float chartH = (bodyH - 2 * pad) / 3f;
-            drawWaveform(c, new RectF(rightL, bodyTop, W - pad, bodyTop + chartH), "ACCELERATION (X/Y/Z)", "g", history, 0, 2.5f);
-            drawWaveform(c, new RectF(rightL, bodyTop + chartH + pad, W - pad, bodyTop + 2 * chartH + pad), "ANGULAR VELOCITY (X/Y/Z)", "°/s", history, 1, 250f);
-            drawWaveform(c, new RectF(rightL, bodyTop + 2 * (chartH + pad), W - pad, bodyTop + bodyH), "EULER ANGLES (ROLL/PITCH/YAW)", "°", history, 2, 180f);
+            drawWaveform(c, new RectF(rightL, bodyTop, W - pad, bodyTop + chartH), "ACCELERATION (X/Y/Z)", "g", history, 0, 2.5f, s);
+            drawWaveform(c, new RectF(rightL, bodyTop + chartH + pad, W - pad, bodyTop + 2 * chartH + pad), "ANGULAR VELOCITY (X/Y/Z)", "°/s", history, 1, 250f, s);
+            drawWaveform(c, new RectF(rightL, bodyTop + 2 * (chartH + pad), W - pad, bodyTop + bodyH), "EULER ANGLES (ROLL/PITCH/YAW)", "°", history, 2, 180f, s);
         } else if (gl3d.activeTab == 1) {
-            float chartsH = bodyH * 0.72f;
+            float ctrlH = Math.max(82f * s, bodyH * 0.24f);
+            float chartsH = Math.max(120f * s, bodyH - ctrlH - pad);
             float cw = (W - 4 * pad) / 3f;
-            String[] titles = {"3D ACCELERATION (g)", "3D ANGULAR VELOCITY (°/s)", "3D EULER ANGLES (°)"};
+            String[] titles = {"3D ACCEL (g)", "3D GYRO (°/s)", "3D EULER (°)"};
             int[] cols = {COL_CYAN, COL_AMBER, COL_EMERALD};
             for (int i = 0; i < 3; i++) {
                 float l = pad + i * (cw + pad);
                 RectF cr = new RectF(l, bodyTop, l + cw, bodyTop + chartsH);
-                gl3d.vpCharts3D[i][0] = cr.left + 6; gl3d.vpCharts3D[i][1] = cr.top + 28;
-                gl3d.vpCharts3D[i][2] = cr.right - 6; gl3d.vpCharts3D[i][3] = cr.bottom - 28;
+                gl3d.vpCharts3D[i][0] = cr.left + 6; gl3d.vpCharts3D[i][1] = cr.top + 26 * s;
+                gl3d.vpCharts3D[i][2] = cr.right - 6; gl3d.vpCharts3D[i][3] = cr.bottom - 24 * s;
                 String bot = i == 0 ? String.format(Locale.US, "X:%+.2f Y:%+.2f Z:%+.2f", latest.accX, latest.accY, latest.accZ)
                         : (i == 1 ? String.format(Locale.US, "X:%+.1f Y:%+.1f Z:%+.1f", latest.gyroX, latest.gyroY, latest.gyroZ)
                         : String.format(Locale.US, "R:%+.1f P:%+.1f Y:%+.1f", latest.roll, latest.pitch, latest.yaw));
-                draw3DFrame(c, cr, titles[i], cols[i], bot);
+                draw3DFrame(c, cr, titles[i], cols[i], bot, s);
             }
-            drawControls(c, new RectF(pad, bodyTop + chartsH + pad, W - pad, bodyTop + bodyH), true);
+            drawControls(c, new RectF(pad, bodyTop + chartsH + pad, W - pad, bodyTop + bodyH), true, s);
         } else {
-            float instrH = bodyH * 0.72f;
+            float ctrlH = Math.max(106f * s, bodyH * 0.28f);
+            float instrH = Math.max(140f * s, bodyH - ctrlH - pad);
             float hw = (W - 3 * pad) * 0.5f;
             RectF hr = new RectF(pad, bodyTop, pad + hw, bodyTop + instrH);
             RectF cr = new RectF(pad + hw + pad, bodyTop, W - pad, bodyTop + instrH);
-            gl3d.vpFlightHoriz[0] = hr.left; gl3d.vpFlightHoriz[1] = hr.top + 24;
+            gl3d.vpFlightHoriz[0] = hr.left; gl3d.vpFlightHoriz[1] = hr.top + 24 * s;
             gl3d.vpFlightHoriz[2] = hr.right; gl3d.vpFlightHoriz[3] = hr.bottom - 6;
-            gl3d.vpFlightComp[0] = cr.left; gl3d.vpFlightComp[1] = cr.top + 24;
+            gl3d.vpFlightComp[0] = cr.left; gl3d.vpFlightComp[1] = cr.top + 24 * s;
             gl3d.vpFlightComp[2] = cr.right; gl3d.vpFlightComp[3] = cr.bottom - 6;
 
-            drawArtificialHorizon(c, hr, latest);
-            drawCompassRose(c, cr, latest);
-            drawFlightControls(c, new RectF(pad, bodyTop + instrH + pad, W - pad, bodyTop + bodyH));
+            drawArtificialHorizon(c, hr, latest, s);
+            drawCompassRose(c, cr, latest, s);
+            drawFlightControls(c, new RectF(pad, bodyTop + instrH + pad, W - pad, bodyTop + bodyH), s);
         }
 
         postInvalidateDelayed(33);
     }
 
-    private void drawHeaderBar(Canvas c, RectF r, ImuSample s) {
-        drawCard(c, r, null, COL_CYAN);
+    private void drawHeaderBar(Canvas c, RectF r, ImuSample s, float sc) {
+        drawCard(c, r, null, COL_CYAN, sc);
         paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         paint.setColor(COL_CYAN);
-        paint.setTextSize(16f);
-        c.drawText("LIUXIN KAKEUN AI Tech.", r.left + 12, r.top + 22, paint);
+        paint.setTextSize(15.5f * sc);
+        paint.setTextAlign(Paint.Align.LEFT);
+        c.drawText("LIUXIN KAKEUN AI Tech.", r.left + 10 * sc, r.top + 24 * sc, paint);
 
+        // Tabs right-aligned in Row 1
+        float tabGap = 6f * sc;
+        float maxTabsW = r.width() * 0.56f;
+        float tabW = Math.min(110f * sc, (maxTabsW - 2 * tabGap) / 3f);
+        float tabsTotalW = tabW * 3f + tabGap * 2f;
+        float tx = r.right - 10 * sc - tabsTotalW;
+        float ty1 = r.top + 6f * sc;
+        float ty2 = r.top + 34f * sc;
+        drawBtn(c, "tab_0", "DASHBOARD", new RectF(tx, ty1, tx + tabW, ty2), COL_CYAN, gl3d.activeTab == 0, sc);
+        drawBtn(c, "tab_1", "3D CHARTS", new RectF(tx + tabW + tabGap, ty1, tx + 2 * tabW + tabGap, ty2), COL_CYAN, gl3d.activeTab == 1, sc);
+        drawBtn(c, "tab_2", "FLIGHT",    new RectF(tx + 2 * (tabW + tabGap), ty1, tx + tabsTotalW, ty2), COL_CYAN, gl3d.activeTab == 2, sc);
+
+        // Row 2: status left, metrics right
         paint.setTypeface(Typeface.DEFAULT);
         paint.setColor(COL_MUTED);
-        paint.setTextSize(11f);
-        String sub = "WT9011DCL + CAN  |  " + transport.getStatusText()
-                + (s.canActive ? ("  |  CAN Frames: " + s.canFrameCount) : "");
-        c.drawText(sub, r.left + 12, r.top + 42, paint);
+        paint.setTextSize(11f * sc);
+        String canPart = s.canActive ? (" | CAN:" + s.canFrameCount + " [" + transport.getLastCanHex() + "]") : "";
+        String sub = "WT9011DCL | " + transport.getStatusText() + canPart;
+        c.drawText(sub, r.left + 10 * sc, r.bottom - 10 * sc, paint);
 
-        // Tabs
-        float tx = r.left + 320f;
-        drawBtn(c, "tab_0", "DASHBOARD", new RectF(tx, r.top + 10, tx + 105, r.bottom - 10), COL_CYAN, gl3d.activeTab == 0);
-        drawBtn(c, "tab_1", "3D CHARTS", new RectF(tx + 112, r.top + 10, tx + 217, r.bottom - 10), COL_CYAN, gl3d.activeTab == 1);
-        drawBtn(c, "tab_2", "FLIGHT",    new RectF(tx + 224, r.top + 10, tx + 310, r.bottom - 10), COL_CYAN, gl3d.activeTab == 2);
-
-        // Metrics on right
         paint.setTypeface(Typeface.MONOSPACE);
         paint.setColor(COL_TEXT);
-        paint.setTextSize(12f);
+        paint.setTextSize(11.5f * sc);
+        paint.setTextAlign(Paint.Align.RIGHT);
         String met = String.format(Locale.US, "%s | %.0fHz | %.1f°C | %.0f%%",
                 transport.getActiveDeviceName(), transport.getPacketRateHz(), s.temperatureC, s.batteryPercent);
-        c.drawText(met, r.right - 290f, r.top + 32f, paint);
+        c.drawText(met, r.right - 10 * sc, r.bottom - 10 * sc, paint);
+        paint.setTextAlign(Paint.Align.LEFT);
     }
 
-    private void drawCard(Canvas c, RectF r, String title, int accent) {
+    private void drawCard(Canvas c, RectF r, String title, int accent, float sc) {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(COL_CARD);
-        c.drawRoundRect(r, 10f, 10f, paint);
+        c.drawRoundRect(r, 8f * sc, 8f * sc, paint);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(1.3f);
         paint.setColor(COL_BORDER);
-        c.drawRoundRect(r, 10f, 10f, paint);
+        c.drawRoundRect(r, 8f * sc, 8f * sc, paint);
         paint.setStyle(Paint.Style.FILL);
         if (title != null) {
             paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             paint.setColor(accent);
-            paint.setTextSize(12.5f);
-            c.drawText(title, r.left + 12f, r.top + 20f, paint);
+            paint.setTextSize(12f * sc);
+            c.drawText(title, r.left + 10f * sc, r.top + 18f * sc, paint);
         }
     }
 
-    private void draw3DFrame(Canvas c, RectF r, String title, int accent, String bottomText) {
+    private void draw3DFrame(Canvas c, RectF r, String title, int accent, String bottomText, float sc) {
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(1.3f);
         paint.setColor(COL_BORDER);
-        c.drawRoundRect(r, 10f, 10f, paint);
+        c.drawRoundRect(r, 8f * sc, 8f * sc, paint);
         paint.setStyle(Paint.Style.FILL);
         paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         paint.setColor(accent);
-        paint.setTextSize(12f);
-        c.drawText(title, r.left + 10f, r.top + 20f, paint);
+        paint.setTextSize(11.5f * sc);
+        c.drawText(title, r.left + 8f * sc, r.top + 18f * sc, paint);
         paint.setTypeface(Typeface.MONOSPACE);
         paint.setColor(COL_TEXT);
-        paint.setTextSize(11.5f);
-        c.drawText(bottomText, r.left + 10f, r.bottom - 8f, paint);
+        paint.setTextSize(11f * sc);
+        c.drawText(bottomText, r.left + 8f * sc, r.bottom - 7f * sc, paint);
     }
 
-    private void drawWaveform(Canvas c, RectF r, String title, String unit, List<ImuSample> hist, int mode, float fixedRng) {
+    private void drawWaveform(Canvas c, RectF r, String title, String unit, List<ImuSample> hist, int mode, float fixedRng, float sc) {
         int acc = mode == 0 ? COL_CYAN : (mode == 1 ? COL_AMBER : COL_EMERALD);
-        drawCard(c, r, title, acc);
-        RectF plot = new RectF(r.left + 44, r.top + 28, r.right - 12, r.bottom - 10);
+        drawCard(c, r, title, acc, sc);
+        RectF plot = new RectF(r.left + 20 * sc, r.top + 24 * sc, r.right - 10 * sc, r.bottom - 8 * sc);
         float maxAbs = fixedRng;
         for (ImuSample s : hist) {
             float a = mode == 0 ? s.accX : (mode == 1 ? s.gyroX : s.roll);
@@ -239,8 +256,8 @@ public final class TelemetryOverlayView extends View {
         paint.setStyle(Paint.Style.FILL);
     }
 
-    private void drawArtificialHorizon(Canvas c, RectF r, ImuSample s) {
-        drawCard(c, r, "ATTITUDE DIRECTOR INDICATOR (AUTO-SCALE)", COL_EMERALD);
+    private void drawArtificialHorizon(Canvas c, RectF r, ImuSample s, float sc) {
+        drawCard(c, r, "ATTITUDE DIRECTOR INDICATOR (AUTO-SCALE)", COL_EMERALD, sc);
         float cx = r.centerX(), cy = (r.top + 26 + r.bottom) * 0.5f;
         float outerR = Math.min(r.width(), r.height() - 32) * 0.44f;
         if (outerR < 20) return;
@@ -320,8 +337,8 @@ public final class TelemetryOverlayView extends View {
         c.drawText(String.format(Locale.US, "R %+.1f°", s.roll), r.right - 95, r.bottom - 10, paint);
     }
 
-    private void drawCompassRose(Canvas c, RectF r, ImuSample s) {
-        drawCard(c, r, "HEADING COMPASS (YAW)", COL_CYAN);
+    private void drawCompassRose(Canvas c, RectF r, ImuSample s, float sc) {
+        drawCard(c, r, "HEADING COMPASS (YAW)", COL_CYAN, sc);
         float cx = r.centerX(), cy = (r.top + 32 + r.bottom) * 0.5f;
         float rad = Math.min(r.width(), r.height() - 44) * 0.43f;
         if (rad < 20) return;
@@ -364,10 +381,10 @@ public final class TelemetryOverlayView extends View {
         // Center aircraft silhouette
         paint.setColor(Color.rgb(86, 166, 200));
         paint.setStrokeWidth(4.5f);
-        float sc = rad * 0.014f;
-        c.drawLine(cx, cy - 26 * sc, cx, cy + 18 * sc, paint);
-        c.drawLine(cx, cy - 5 * sc, cx - 20 * sc, cy + 6 * sc, paint);
-        c.drawLine(cx, cy - 5 * sc, cx + 20 * sc, cy + 6 * sc, paint);
+        float acSc = rad * 0.014f;
+        c.drawLine(cx, cy - 26 * acSc, cx, cy + 18 * acSc, paint);
+        c.drawLine(cx, cy - 5 * acSc, cx - 20 * acSc, cy + 6 * acSc, paint);
+        c.drawLine(cx, cy - 5 * acSc, cx + 20 * acSc, cy + 6 * acSc, paint);
         c.restore();
 
         // Red Arrow Indicator
@@ -383,69 +400,88 @@ public final class TelemetryOverlayView extends View {
         // Digital Yaw Readout
         float hdg = (s.yaw + 360f) % 360f;
         paint.setColor(fCol);
-        c.drawText(String.format(Locale.US, "YAW %+.1f° (HDG %05.1f°)", s.yaw, hdg), r.right - 220, r.top + 20, paint);
+        paint.setTextAlign(Paint.Align.RIGHT);
+        c.drawText(String.format(Locale.US, "YAW %+.1f° (HDG %05.1f°)", s.yaw, hdg), r.right - 10 * sc, r.top + 18 * sc, paint);
+        paint.setTextAlign(Paint.Align.LEFT);
     }
 
-    private void drawControls(Canvas c, RectF r, boolean wide) {
-        drawCard(c, r, "BLE / CAN / DEMO CONTROLS", COL_AMBER);
-        float x0 = r.left + 10, y0 = r.top + 28, w = r.width() - 20, bh = 30, gap = 6;
+    private void drawControls(Canvas c, RectF r, boolean wide, float sc) {
+        drawCard(c, r, "BLE / CAN / DEMO CONTROLS", COL_AMBER, sc);
+        float x0 = r.left + 8 * sc, y0 = r.top + 24 * sc, w = r.width() - 16 * sc, gap = 5 * sc;
+        float diagH = 18f * sc;
+        float availH = Math.max(24 * sc, r.bottom - y0 - diagH - 6 * sc);
         if (wide) {
+            float bh = Math.min(32f * sc, availH);
             float bw = (w - 5 * gap) / 6f;
-            drawBtn(c, "rescan", "Rescan BLE", new RectF(x0, y0, x0 + bw, y0 + bh), COL_CYAN, false);
-            drawBtn(c, "demo", "Demo Mode", new RectF(x0 + bw + gap, y0, x0 + 2 * bw + gap, y0 + bh), COL_VIOLET, transport.isDemoMode());
-            drawBtn(c, "reset3d", "Reset 3D", new RectF(x0 + 2 * (bw + gap), y0, x0 + 3 * bw + 2 * gap, y0 + bh), COL_EMERALD, false);
-            drawBtn(c, "acccal", "Accel Cal", new RectF(x0 + 3 * (bw + gap), y0, x0 + 4 * bw + 3 * gap, y0 + bh), COL_CYAN, false);
-            drawBtn(c, "zeroyaw", "Zero Yaw", new RectF(x0 + 4 * (bw + gap), y0, x0 + 5 * bw + 4 * gap, y0 + bh), COL_MAGENTA, false);
-            drawBtn(c, "r50", "50 Hz", new RectF(x0 + 5 * (bw + gap), y0, x0 + w, y0 + bh), COL_AMBER, false);
+            drawBtn(c, "rescan", "Rescan BLE", new RectF(x0, y0, x0 + bw, y0 + bh), COL_CYAN, false, sc);
+            drawBtn(c, "demo", "Demo Mode", new RectF(x0 + bw + gap, y0, x0 + 2 * bw + gap, y0 + bh), COL_VIOLET, transport.isDemoMode(), sc);
+            drawBtn(c, "reset3d", "Reset 3D", new RectF(x0 + 2 * (bw + gap), y0, x0 + 3 * bw + 2 * gap, y0 + bh), COL_EMERALD, false, sc);
+            drawBtn(c, "acccal", "Accel Cal", new RectF(x0 + 3 * (bw + gap), y0, x0 + 4 * bw + 3 * gap, y0 + bh), COL_CYAN, false, sc);
+            drawBtn(c, "zeroyaw", "Zero Yaw", new RectF(x0 + 4 * (bw + gap), y0, x0 + 5 * bw + 4 * gap, y0 + bh), COL_MAGENTA, false, sc);
+            drawBtn(c, "r50", "50 Hz", new RectF(x0 + 5 * (bw + gap), y0, x0 + w, y0 + bh), COL_AMBER, false, sc);
         } else {
+            float bh = Math.min(30f * sc, (availH - gap) / 2f);
             float bw = (w - 2 * gap) / 3f;
-            drawBtn(c, "rescan", "Rescan BLE", new RectF(x0, y0, x0 + bw, y0 + bh), COL_CYAN, false);
-            drawBtn(c, "demo", "Demo Mode", new RectF(x0 + bw + gap, y0, x0 + 2 * bw + gap, y0 + bh), COL_VIOLET, transport.isDemoMode());
-            drawBtn(c, "reset3d", "Reset 3D", new RectF(x0 + 2 * (bw + gap), y0, x0 + w, y0 + bh), COL_EMERALD, false);
+            drawBtn(c, "rescan", "Rescan BLE", new RectF(x0, y0, x0 + bw, y0 + bh), COL_CYAN, false, sc);
+            drawBtn(c, "demo", "Demo Mode", new RectF(x0 + bw + gap, y0, x0 + 2 * bw + gap, y0 + bh), COL_VIOLET, transport.isDemoMode(), sc);
+            drawBtn(c, "reset3d", "Reset 3D", new RectF(x0 + 2 * (bw + gap), y0, x0 + w, y0 + bh), COL_EMERALD, false, sc);
             y0 += bh + gap;
-            drawBtn(c, "acccal", "Accel Cal", new RectF(x0, y0, x0 + bw, y0 + bh), COL_CYAN, false);
-            drawBtn(c, "zeroyaw", "Zero Yaw", new RectF(x0 + bw + gap, y0, x0 + 2 * bw + gap, y0 + bh), COL_MAGENTA, false);
-            drawBtn(c, "r50", "50 Hz", new RectF(x0 + 2 * (bw + gap), y0, x0 + w, y0 + bh), COL_AMBER, false);
+            drawBtn(c, "acccal", "Accel Cal", new RectF(x0, y0, x0 + bw, y0 + bh), COL_CYAN, false, sc);
+            drawBtn(c, "zeroyaw", "Zero Yaw", new RectF(x0 + bw + gap, y0, x0 + 2 * bw + gap, y0 + bh), COL_MAGENTA, false, sc);
+            drawBtn(c, "r50", "50 Hz", new RectF(x0 + 2 * (bw + gap), y0, x0 + w, y0 + bh), COL_AMBER, false, sc);
         }
+        paint.setTypeface(Typeface.MONOSPACE);
+        paint.setColor(COL_MUTED);
+        paint.setTextSize(10f * sc);
+        c.drawText(transport.getDiagText(), x0, r.bottom - 7f * sc, paint);
     }
 
-    private void drawFlightControls(Canvas c, RectF r) {
-        drawCard(c, r, "LIUXIN KAKEUN AI Tech. | BOLD FONT & 3D HALO CONTROLS", COL_AMBER);
-        float x0 = r.left + 10, y0 = r.top + 26, w = r.width() - 20, bh = 28, gap = 6;
+    private void drawFlightControls(Canvas c, RectF r, float sc) {
+        drawCard(c, r, "LIUXIN KAKEUN AI Tech. | BOLD FONT & 3D HALO CONTROLS", COL_AMBER, sc);
+        float x0 = r.left + 8 * sc, y0 = r.top + 24 * sc, w = r.width() - 16 * sc, gap = 5 * sc;
+        float bh = Math.min(28f * sc, Math.max(18f * sc, (r.bottom - y0 - 8 * sc - gap) / 2f));
         float bw8 = (w - 7 * gap) / 8f;
-        drawBtn(c, "rescan", "Rescan", new RectF(x0, y0, x0 + bw8, y0 + bh), COL_CYAN, false);
-        drawBtn(c, "demo", "Demo", new RectF(x0 + bw8 + gap, y0, x0 + 2*bw8 + gap, y0 + bh), COL_VIOLET, transport.isDemoMode());
-        drawBtn(c, "font_dec", "Font-", new RectF(x0 + 2*(bw8 + gap), y0, x0 + 3*bw8 + 2*gap, y0 + bh), COL_CYAN, false);
-        drawBtn(c, "font_inc", String.format(Locale.US, "F:%.0f+", flightFontSp), new RectF(x0 + 3*(bw8 + gap), y0, x0 + 4*bw8 + 3*gap, y0 + bh), COL_CYAN, false);
-        drawBtn(c, "font_col", FONT_COL_NAMES[flightFontColorIdx % 6], new RectF(x0 + 4*(bw8 + gap), y0, x0 + 5*bw8 + 4*gap, y0 + bh), COL_AMBER, true);
-        drawBtn(c, "halo_w", String.format(Locale.US, "W:%.1fx", gl3d.haloWidth), new RectF(x0 + 5*(bw8 + gap), y0, x0 + 6*bw8 + 5*gap, y0 + bh), COL_CYAN, false);
-        drawBtn(c, "halo_l", String.format(Locale.US, "L:%.0f°", gl3d.haloLightAngle), new RectF(x0 + 6*(bw8 + gap), y0, x0 + 7*bw8 + 6*gap, y0 + bh), COL_AMBER, false);
+        drawBtn(c, "rescan", "Rescan", new RectF(x0, y0, x0 + bw8, y0 + bh), COL_CYAN, false, sc);
+        drawBtn(c, "demo", "Demo", new RectF(x0 + bw8 + gap, y0, x0 + 2*bw8 + gap, y0 + bh), COL_VIOLET, transport.isDemoMode(), sc);
+        drawBtn(c, "font_dec", "Font-", new RectF(x0 + 2*(bw8 + gap), y0, x0 + 3*bw8 + 2*gap, y0 + bh), COL_CYAN, false, sc);
+        drawBtn(c, "font_inc", String.format(Locale.US, "F:%.0f+", flightFontSp), new RectF(x0 + 3*(bw8 + gap), y0, x0 + 4*bw8 + 3*gap, y0 + bh), COL_CYAN, false, sc);
+        drawBtn(c, "font_col", FONT_COL_NAMES[flightFontColorIdx % 6], new RectF(x0 + 4*(bw8 + gap), y0, x0 + 5*bw8 + 4*gap, y0 + bh), COL_AMBER, true, sc);
+        drawBtn(c, "halo_w", String.format(Locale.US, "W:%.1fx", gl3d.haloWidth), new RectF(x0 + 5*(bw8 + gap), y0, x0 + 6*bw8 + 5*gap, y0 + bh), COL_CYAN, false, sc);
+        drawBtn(c, "halo_l", String.format(Locale.US, "L:%.0f°", gl3d.haloLightAngle), new RectF(x0 + 6*(bw8 + gap), y0, x0 + 7*bw8 + 6*gap, y0 + bh), COL_AMBER, false, sc);
         String dir = gl3d.haloDir == 1 ? "CW" : (gl3d.haloDir == -1 ? "CCW" : "Stat");
-        drawBtn(c, "halo_d", "Dir:" + dir, new RectF(x0 + 7*(bw8 + gap), y0, x0 + w, y0 + bh), COL_EMERALD, gl3d.haloDir != 0);
+        drawBtn(c, "halo_d", "Dir:" + dir, new RectF(x0 + 7*(bw8 + gap), y0, x0 + w, y0 + bh), COL_EMERALD, gl3d.haloDir != 0, sc);
 
         y0 += bh + gap;
         float bw4 = (w - 3 * gap) / 4f;
-        drawBtn(c, "halo_col", "Halo: " + HALO_COL_NAMES[gl3d.haloColorIdx % 6], new RectF(x0, y0, x0 + bw4, y0 + bh), COL_VIOLET, true);
-        drawBtn(c, "halo_sz", String.format(Locale.US, "Size: %.2fx", gl3d.haloScale), new RectF(x0 + bw4 + gap, y0, x0 + 2*bw4 + gap, y0 + bh), COL_CYAN, false);
-        drawBtn(c, "halo_al", String.format(Locale.US, "Alpha: %.0f%%", gl3d.haloAlpha * 100), new RectF(x0 + 2*(bw4 + gap), y0, x0 + 3*bw4 + 2*gap, y0 + bh), COL_MAGENTA, false);
-        drawBtn(c, "zeroyaw", "Zero Yaw", new RectF(x0 + 3*(bw4 + gap), y0, x0 + w, y0 + bh), COL_EMERALD, false);
+        drawBtn(c, "halo_col", "Halo: " + HALO_COL_NAMES[gl3d.haloColorIdx % 6], new RectF(x0, y0, x0 + bw4, y0 + bh), COL_VIOLET, true, sc);
+        drawBtn(c, "halo_sz", String.format(Locale.US, "Size: %.2fx", gl3d.haloScale), new RectF(x0 + bw4 + gap, y0, x0 + 2*bw4 + gap, y0 + bh), COL_CYAN, false, sc);
+        drawBtn(c, "halo_al", String.format(Locale.US, "Alpha: %.0f%%", gl3d.haloAlpha * 100), new RectF(x0 + 2*(bw4 + gap), y0, x0 + 3*bw4 + 2*gap, y0 + bh), COL_MAGENTA, false, sc);
+        drawBtn(c, "zeroyaw", "Zero Yaw", new RectF(x0 + 3*(bw4 + gap), y0, x0 + w, y0 + bh), COL_EMERALD, false, sc);
     }
 
-    private void drawBtn(Canvas c, String id, String label, RectF r, int acc, boolean active) {
+    private void drawBtn(Canvas c, String id, String label, RectF r, int acc, boolean active, float sc) {
         buttons.add(new Btn(id, label, r, acc, active));
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(active ? Color.argb(70, Color.red(acc), Color.green(acc), Color.blue(acc))
                               : Color.argb(215, 25, 36, 56));
-        c.drawRoundRect(r, 6f, 6f, paint);
+        c.drawRoundRect(r, 6f * sc, 6f * sc, paint);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(1.2f);
         paint.setColor(active ? acc : COL_BORDER);
-        c.drawRoundRect(r, 6f, 6f, paint);
+        c.drawRoundRect(r, 6f * sc, 6f * sc, paint);
         paint.setStyle(Paint.Style.FILL);
         paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         paint.setColor(active ? acc : COL_TEXT);
-        paint.setTextSize(11.5f);
-        c.drawText(label, r.left + 8f, r.centerY() + 4f, paint);
+        float ts = 11.5f * sc;
+        paint.setTextSize(ts);
+        float tw = paint.measureText(label);
+        float maxW = Math.max(8f, r.width() - 6f * sc);
+        if (tw > maxW) {
+            paint.setTextSize(ts * (maxW / tw));
+        }
+        paint.setTextAlign(Paint.Align.CENTER);
+        c.drawText(label, r.centerX(), r.centerY() + paint.getTextSize() * 0.35f, paint);
+        paint.setTextAlign(Paint.Align.LEFT);
     }
 
     @Override

@@ -155,6 +155,7 @@ public final class Gl3DRenderer implements GLSurfaceView.Renderer {
 
     @Override
     public void onDrawFrame(GL10 gl) {
+        GLES20.glDisable(GLES20.GL_SCISSOR_TEST);
         GLES20.glViewport(0, 0, viewW, viewH);
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
 
@@ -173,13 +174,17 @@ public final class Gl3DRenderer implements GLSurfaceView.Renderer {
             drawHalo(vpFlightHoriz, latest.pitch * 0.25f, latest.roll * 0.25f);
             drawHalo(vpFlightComp,  8.0f, latest.yaw * 0.18f);
         }
+        GLES20.glDisable(GLES20.GL_SCISSOR_TEST);
     }
 
     private void setViewportRect(float[] r) {
-        float w = Math.max(r[2] - r[0], 10f);
-        float h = Math.max(r[3] - r[1], 10f);
+        int x = Math.max(0, (int)r[0]);
+        int w = Math.max(10, (int)(r[2] - r[0]));
+        int h = Math.max(10, (int)(r[3] - r[1]));
         int glY = Math.max(0, (int)(viewH - r[3]));
-        GLES20.glViewport((int)r[0], glY, (int)w, (int)h);
+        GLES20.glEnable(GLES20.GL_SCISSOR_TEST);
+        GLES20.glScissor(x, glY, w, h);
+        GLES20.glViewport(x, glY, w, h);
     }
 
     private void drawMainImuScene(ImuSample latest, float[] r) {

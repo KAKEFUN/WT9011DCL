@@ -16,12 +16,16 @@ import android.bluetooth.le.ScanResult;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 
 import com.liuxin.wt9011dcl.model.CanFrame;
 import com.liuxin.wt9011dcl.model.ImuSample;
 import com.liuxin.wt9011dcl.model.TelemetryStore;
 
 import java.io.ByteArrayOutputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -55,6 +59,13 @@ public final class WitBle5Transport {
     private volatile String activeMac = "--";
     private volatile int activeRssi = -127;
     private volatile float packetRateHz = 0.0f;
+    private volatile long rxByteCount = 0;
+    private volatile String diagText = "BLE: idle";
+    private volatile String lastCanHex = "--";
+
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final List<BluetoothDevice> discoveredDevices = new ArrayList<BluetoothDevice>();
+    private int connectGeneration = 0;
 
     private BluetoothAdapter btAdapter;
     private BluetoothGatt gatt;
@@ -83,6 +94,9 @@ public final class WitBle5Transport {
     public int getActiveRssi() { return activeRssi; }
     public float getPacketRateHz() { return packetRateHz; }
     public boolean isDemoMode() { return demoMode; }
+    public long getRxByteCount() { return rxByteCount; }
+    public String getDiagText() { return diagText; }
+    public String getLastCanHex() { return lastCanHex; }
 
     public void attachCanAdapter(ICanBusAdapter adapter) {
         this.canAdapter = adapter;
@@ -102,6 +116,14 @@ public final class WitBle5Transport {
                         working.canActive = true;
                         working.canLastEventType = eventType;
                         working.canFrameCount++;
+                    }
+                    if (data != null && len > 0) {
+                        StringBuilder sb = new StringBuilder();
+                        int n = Math.min(len, 8);
+                        for (int i = 0; i < n; i++) {
+                            sb.append(String.format(Locale.US, "%02X ", data[i] & 0xFF));
+                        }
+                        lastCanHex = sb.toString().trim();
                     }
                 }
             });
@@ -135,9 +157,12 @@ public final class WitBle5Transport {
 
     public void rescan() {
         demoMode = false;
+        connectGeneration++;
         disconnectGatt();
         store.clearHistory();
         packetRateHz = 0.0f;
+        rxByteCount = 0;
+        synchronized (discoveredDevices) { discoveredDevices.clear(); }
         stopBleScan();
         startBleScan();
     }
@@ -219,11 +244,22 @@ public final class WitBle5Transport {
         } catch (Throwable ignored) {}
     }
 
-    private synchronized void handleDiscoveredDevice(BluetoothDevice device, int rssi) {
+    private synchronized void handleDiscoveredDevice(final BluetoothDevice device, final int rssi) {
         if (demoMode || state != State.SCANNING) return;
-        String name = device.getName();
+        final String name = device.getName();
         if (name == null) return;
         if (!name.contains("WT") && !name.contains("HC")) return;
+
+        synchronized (discoveredDevices) {
+            boolean known = false;
+            for (BluetoothDevice d : discoveredDevices) {
+                if (d.getAddress() != null && d.getAddress().equals(device.getAddress())) {
+                    known = true;
+                    break;
+                }
+            }
+            if (!known) discoveredDevices.add(device);
+        }
 
         stopBleScan();
         state = State.CONNECTING;
@@ -231,24 +267,48 @@ public final class WitBle5Transport {
         activeMac = device.getAddress();
         activeRssi = rssi;
         statusText = "Connecting to " + name + "...";
+        diagText = "BLE: found " + name + " (" + rssi + "dBm), connecting in 400ms";
+        final int gen = ++connectGeneration;
 
-        BluetoothGattCallback gattCb = new BluetoothGattCallback() {
+        final BluetoothGattCallback gattCb = new BluetoothGattCallback() {
             @Override
-            public void onConnectionStateChange(BluetoothGatt g, int status, int newState) {
+            public void onConnectionStateChange(final BluetoothGatt g, int status, int newState) {
                 if (newState == BluetoothProfile.STATE_CONNECTED) {
                     statusText = "Discovering GATT services...";
-                    g.discoverServices();
+                    diagText = "BLE: GATT connected (st=" + status + "), discovering services";
+                    mainHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (gatt == g) g.discoverServices();
+                        }
+                    });
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                    diagText = "BLE: disconnected (st=" + status + "), rescanning";
                     state = State.SCANNING;
-                    statusText = "Disconnected — Rescanning...";
+                    statusText = "Disconnected (st=" + status + ") — Rescanning...";
                     disconnectGatt();
-                    startBleScan();
+                    mainHandler.postDelayed(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (running && !demoMode) startBleScan();
+                        }
+                    }, 500);
                 }
             }
 
             @Override
             public void onServicesDiscovered(BluetoothGatt g, int status) {
-                if (status != BluetoothGatt.GATT_SUCCESS) return;
+                if (status != BluetoothGatt.GATT_SUCCESS) {
+                    diagText = "BLE: discoverServices failed st=" + status;
+                    return;
+                }
+                StringBuilder svcList = new StringBuilder();
+                for (BluetoothGattService s : g.getServices()) {
+                    if (svcList.length() > 0) svcList.append(",");
+                    String u = s.getUuid().toString();
+                    svcList.append(u.length() >= 8 ? u.substring(4, 8) : u);
+                }
+
                 BluetoothGattService svc = g.getService(UUID_SVC_BLE5);
                 UUID wrUuid = UUID_WR_BLE5;
                 UUID rdUuid = UUID_RD_BLE5;
@@ -257,36 +317,87 @@ public final class WitBle5Transport {
                     wrUuid = UUID_WR_DUAL;
                     rdUuid = UUID_RD_DUAL;
                 }
-                if (svc == null) return;
-                writeChar = svc.getCharacteristic(wrUuid);
-                BluetoothGattCharacteristic notifyChar = svc.getCharacteristic(rdUuid);
-                if (notifyChar != null) {
-                    g.setCharacteristicNotification(notifyChar, true);
-                    BluetoothGattDescriptor desc = notifyChar.getDescriptor(UUID_CCCD);
-                    if (desc != null) {
-                        desc.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
-                        g.writeDescriptor(desc);
-                    }
-                    connectTimeMs = System.currentTimeMillis();
-                    state = State.CONNECTED;
-                    statusText = "Connected — Streaming BLE 5.0";
+
+                BluetoothGattCharacteristic notifyChar = null;
+                if (svc != null) {
+                    writeChar = svc.getCharacteristic(wrUuid);
+                    notifyChar = svc.getCharacteristic(rdUuid);
                 }
+
+                // Fallback for non-standard BLE modules: pick first NOTIFY/INDICATE characteristic
+                if (notifyChar == null) {
+                    for (BluetoothGattService s : g.getServices()) {
+                        for (BluetoothGattCharacteristic c : s.getCharacteristics()) {
+                            int props = c.getProperties();
+                            if ((props & (BluetoothGattCharacteristic.PROPERTY_NOTIFY
+                                    | BluetoothGattCharacteristic.PROPERTY_INDICATE)) != 0) {
+                                String cu = c.getUuid().toString().toLowerCase(Locale.US);
+                                if (!cu.startsWith("00002a")) { // skip standard Generic Access/Attribute
+                                    notifyChar = c;
+                                    break;
+                                }
+                            }
+                        }
+                        if (notifyChar != null) break;
+                    }
+                }
+
+                if (notifyChar == null) {
+                    diagText = "BLE: no notify char! svcs=[" + svcList + "]";
+                    statusText = "No notify UUID (" + svcList + ")";
+                    return;
+                }
+
+                boolean notifOk = g.setCharacteristicNotification(notifyChar, true);
+                BluetoothGattDescriptor desc = notifyChar.getDescriptor(UUID_CCCD);
+                boolean descOk = false;
+                if (desc != null) {
+                    int props = notifyChar.getProperties();
+                    desc.setValue((props & BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0
+                            ? BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                            : BluetoothGattDescriptor.ENABLE_INDICATION_VALUE);
+                    descOk = g.writeDescriptor(desc);
+                }
+                connectTimeMs = System.currentTimeMillis();
+                state = State.CONNECTED;
+                statusText = "Connected — Streaming BLE 5.0";
+                String nu = notifyChar.getUuid().toString();
+                String nShort = nu.length() >= 8 ? nu.substring(4, 8) : nu;
+                diagText = "BLE: svcs=[" + svcList + "] notify=" + nShort + " set=" + notifOk + " cccd=" + descOk;
+            }
+
+            @Override
+            public void onDescriptorWrite(BluetoothGatt g, BluetoothGattDescriptor d, int status) {
+                diagText = "BLE: CCCD write st=" + status + " RX=" + rxByteCount + "B";
             }
 
             @Override
             public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic c) {
                 byte[] val = c.getValue();
                 if (val != null && val.length > 0) {
+                    rxByteCount += val.length;
+                    diagText = "BLE: streaming RX=" + rxByteCount + "B (" + String.format(Locale.US, "%.0fHz", packetRateHz) + ")";
                     processIncomingBytes(val);
                 }
             }
         };
 
-        if (Build.VERSION.SDK_INT >= 23) {
-            gatt = device.connectGatt(context, false, gattCb, BluetoothDevice.TRANSPORT_LE);
-        } else {
-            gatt = device.connectGatt(context, false, gattCb);
-        }
+        mainHandler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (!running || demoMode || gen != connectGeneration) return;
+                try {
+                    if (Build.VERSION.SDK_INT >= 23) {
+                        gatt = device.connectGatt(context, false, gattCb, BluetoothDevice.TRANSPORT_LE);
+                    } else {
+                        gatt = device.connectGatt(context, false, gattCb);
+                    }
+                } catch (Throwable t) {
+                    diagText = "BLE: connectGatt err " + t.getMessage();
+                    state = State.ERROR;
+                }
+            }
+        }, 400);
     }
 
     private synchronized void disconnectGatt() {
